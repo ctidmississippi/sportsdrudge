@@ -185,55 +185,81 @@ def clean_title(t, maxlen=110):
     if len(t) > maxlen: t = t[:maxlen].rsplit(" ", 1)[0]
     return t
 
+SPORT_LABEL = {"nfl": "NFL", "cfb": "College Football", "nba": "NBA", "cbb": "College Hoops", "nhl": "NHL", "mlb": "MLB", "soccer": "Soccer", "other": "More Sports", "media": "Sports Media"}
+CLOCKS_L = [("LA", "America/Los_Angeles"), ("CHI", "America/Chicago"), ("NYC", "America/New_York"), ("LON", "Europe/London")]
+CLOCKS_R = [("PAR", "Europe/Paris"), ("MOW", "Europe/Moscow"), ("TYO", "Asia/Tokyo"), ("MEL", "Australia/Melbourne")]
+CLOCK_JS = """(function(){
+  var C=%s;
+  function parts(tz){var h=0,m=0;new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()).forEach(function(p){if(p.type==="hour")h=+p.value%%24;if(p.type==="minute")m=+p.value;});return[h,m];}
+  function fmt(tz){return new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",minute:"2-digit"}).format(new Date());}
+  var els=document.querySelectorAll(".clk");
+  function tick(){C.forEach(function(c,i){var d=els[i];if(!d)return;var t=parts(c),h=t[0],m=t[1];
+    d.querySelector(".h").setAttribute("transform","rotate("+(((h%%12)+m/60)*30)+" 15 15)");
+    d.querySelector(".m").setAttribute("transform","rotate("+(m*6)+" 15 15)");
+    d.classList.toggle("night",h<6||h>=18);d.querySelector(".tm").textContent=fmt(c);});}
+  tick();setInterval(tick,15000);
+})();""" % json.dumps([z for _, z in CLOCKS_L + CLOCKS_R])
+
 def render(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=None):
     css = (ROOT / "style.css").read_text()
     jsf = ROOT / "ticker.js"
-    js = jsf.read_text() if jsf.exists() else ""
-    img = f'<div class="lead"><a href="{html.escape(lead["link"])}"><img src="{lead_img}" alt=""></a></div>' if lead_img else ""
+    js = (jsf.read_text() if jsf.exists() else "") + "\n" + CLOCK_JS
+    E = html.escape
+    def srcs(it): return sorted({i["source"] for i in it["cluster"]})
+    def outlets(it):
+        s = srcs(it)
+        return f'{len(s)} outlets &middot; ' + E(", ".join(s[:3])) if len(s) > 1 else E(", ".join(s))
     def a(it, cls="", n=None):
-        srcs = sorted({i["source"] for i in it["cluster"]})
-        tip = ", ".join(srcs)
-        return f'<a class="{cls}" href="{html.escape(it["link"])}" title="{html.escape(tip)}" rel="noopener">{html.escape(it["text"])}</a>'
-    tl = "\n".join(a(i) for i in topleft)
-    hl = "\n".join(a(i) for i in big)
-    desc = html.escape(cfg.get("site_description", ""))
-    site = html.escape(cfg["site_name"])
-    surl = html.escape(cfg.get("site_url", ""))
-    mediahtml = ('<div class="media"><span class="mh">SPORTS MEDIA</span>' + "\n".join(a(i) for i in media) + "</div>") if media else ""
-    colhtml = []
-    for col in cols:
-        out = []
-        for k, it in enumerate(col):
-            if k and k % 3 == 0: out.append("<hr>")
-            cls = ("hot " if it.get("hot") else "") + ("it" if k % 2 else "")
-            out.append(a(it, cls.strip()))
-        colhtml.append("\n".join(out))
+        return f'<a class="{cls}" href="{E(it["link"])}" title="{E(", ".join(srcs(it)))}" rel="noopener">{E(it["text"])}</a>'
+    def dek(it):
+        s = srcs(it)
+        return f'Reported by {len(s)} outlets, including {E(", ".join(s[:4]))}.' if len(s) > 1 else f'Via {E(s[0])}.'
+    def item(it, big=False):
+        tag = SPORT_LABEL.get(it.get("sport"), "")
+        return (f'<div class="item{" big" if big else ""}{" hot" if it.get("hot") else ""}"><span class="tag">{E(tag)}</span>'
+                f'{a(it)}<small>{outlets(it)}</small></div>')
+    glance = "\n".join(f'<li><div>{a(i)}<small>{outlets(i)}</small></div></li>' for i in topleft)
+    img = f'<div class="photo"><a href="{E(lead["link"])}" rel="noopener"><img src="{lead_img}" alt=""></a></div>' if lead_img else ""
+    h0 = big[0] if big else None
+    h1 = big[1] if len(big) > 1 else None
+    leadhtml = (f'<span class="tag">{E(SPORT_LABEL.get(h0.get("sport"), ""))}</span><h1>{a(h0)}</h1><p class="dek">{dek(h0)}</p>{img}') if h0 else img
+    sidehtml = (f'<span class="tag">{E(SPORT_LABEL.get(h1.get("sport"), ""))}</span><h3>{a(h1)}</h3><p class="dek">{dek(h1)}</p>') if h1 else ""
+    mediahtml = ('<div class="sub"><span class="tag">SPORTS MEDIA</span>' + "".join(f'<h4>{a(i)}</h4><small>{outlets(i)}</small>' for i in media[:4]) + "</div>") if media else ""
+    desc = E(cfg.get("site_description", ""))
+    site = E(cfg["site_name"])
+    surl = E(cfg.get("site_url", ""))
+    colhtml = "".join(f'<div class="cc">{"".join(item(it) for it in col)}</div>' for col in cols)
+    def clocks(lst):
+        return "".join('<div class="clk"><svg viewBox="0 0 30 30"><circle class="face" cx="15" cy="15" r="13.5"/><line class="h" x1="15" y1="15" x2="15" y2="8"/><line class="m" x1="15" y1="15" x2="15" y2="4.5"/></svg>'
+                       f'<span>{n}</span><span class="tm"></span></div>' for n, _ in lst)
+    nav = "".join(f'<a href="https://www.espn.com/{p}/" rel="noopener">{n}</a>' for n, p in
+                  [("NFL", "nfl"), ("College Football", "college-football"), ("NBA", "nba"), ("College Hoops", "mens-college-basketball"), ("MLB", "mlb"), ("NHL", "nhl"), ("Soccer", "soccer"), ("Golf", "golf"), ("Tennis", "tennis")])
     local = now.astimezone(timezone(timedelta(hours=cfg.get("utc_offset", -6))))
     stamp = local.strftime("%A, %B %-d, %Y · updated %-I:%M %p")
+    day = local.strftime("%A, %B %-d, %Y")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{site}</title>
 <meta name="description" content="{desc}">
 <meta property="og:type" content="website"><meta property="og:title" content="{site}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{surl}">
 <meta name="twitter:card" content="summary"><meta name="twitter:title" content="{site}"><meta name="twitter:description" content="{desc}">
-<meta name="theme-color" content="#ffffff">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23c00'/%3E%3Ctext x='32' y='46' font-size='40' font-weight='bold' text-anchor='middle' fill='white' font-family='Arial'%3EP%3C/text%3E%3C/svg%3E">
-<style>{css}</style></head><body>
+<meta name="theme-color" content="#f7f4dc">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2314130f'/%3E%3Ctext x='32' y='47' font-size='42' font-weight='bold' text-anchor='middle' fill='%23f7f4dc' font-family='Georgia'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
+<style>{css}</style></head><body><div class="wrap">
+<div class="strip"><div><a class="pill" href="https://www.espn.com/scoreboard" rel="noopener">Scores</a></div><div class="dt"><b>{day}</b></div></div>
 <div id="ticker"></div>
-<div class="tl">
-{tl}
-</div>
-{img}
-<div class="hl">
-{hl}
-</div>
-<div class="logo">{html.escape(cfg['site_name'].upper())}</div>
-{mediahtml}
-<div class="cols">
-{''.join(f'<div class="col">{c}</div>' for c in colhtml)}
-</div>
-<div class="foot">{stamp} · {stats['ok']} of {stats['total']} sources reporting. Headlines link to the original outlets.</div>
-<script>{js}</script>
+<header class="mast"><div class="tagline">Everything in sports, from every outlet, in one place</div>
+<div class="mrow"><div class="clocks l">{clocks(CLOCKS_L)}</div><h1 class="logo">{site}</h1><div class="clocks r">{clocks(CLOCKS_R)}</div></div></header>
+<nav><a class="on" href="./">Home</a>{nav}<a class="end" href="https://www.espn.com/scoreboard" rel="noopener">All Scores &rarr;</a></nav>
+<main class="grid">
+<section><h2 class="glance">The Day<br>at a Glance</h2><div class="upd"><i></i> Updated {local.strftime("%-I:%M %p")} CT</div><ol class="g">{glance}</ol></section>
+<section class="leadc">{leadhtml}</section>
+<section class="side">{sidehtml}{mediahtml}</section>
+</main>
+<div class="cols">{colhtml}</div>
+<footer>{stamp} · {stats['ok']} of {stats['total']} sources reporting. Headlines link to the original outlets.</footer>
+</div><script>{js}</script>
 </body></html>"""
 
 # ---------- lead image ----------
@@ -361,15 +387,13 @@ def main():
     top, topleft, used = choose(True)
     if len(top) < nh or len(topleft) < 4:
         top, topleft, used = choose(False)
-    for t in top: t["text"] = t["text"].upper()
-    for t in topleft: t["text"] = t["text"].upper() + "..."
     rest = [c for c in clusters if id(c) not in used]
     mcl = [c for c in rest if c["sport"] == "media" and media_ok(c)][: cfg.get("media_items", 8)]
     mused = {id(c) for c in mcl}
     rest = [c for c in rest if id(c) not in mused]
     media = []
     for c in mcl:
-        m = mk(c); m["text"] += "..."; media.append(m)
+        m = mk(c); media.append(m)
 
     groups = cfg["columns"]  # list of lists of sport keys
     per = cfg.get("items_per_column", 36)
@@ -400,8 +424,8 @@ def main():
                 col = sorted(col[: max(0, per - len(extra))] + extra, key=lambda x: rk[id(x)])
         items_ = []
         for k, c in enumerate(col):
-            m = mk(c); m["text"] += "..."
-            if c["n"] >= cfg.get("hot_sources", 5): m["hot"] = True; m["text"] = m["text"].upper()
+            m = mk(c)
+            if c["n"] >= cfg.get("hot_sources", 5): m["hot"] = True
             items_.append(m)
         cols.append(items_)
     lead = top[0] if top else {"link": "#"}
