@@ -99,7 +99,7 @@ def parse(data, feed):
             desc = None
         if title and link:
             out.append({"title": html.unescape(re.sub(r"<[^>]+>", "", title)), "link": link.strip(), "date": date,
-                        "source": src, "tag": feed.get("tag", "general"), "w": float(feed.get("w", 1)), "img": img, "desc": desc})
+                        "source": src, "tag": feed.get("tag", "general"), "w": float(feed.get("w", 1)), "img": img, "desc": desc, "gn": "news.google.com" in feed["url"]})
     return out
 
 # ---------- classification ----------
@@ -135,16 +135,27 @@ def niche(c):
         if re.search(pat, t): return k
     return None
 
+CTX = {"nhl": r"\b(nhl|hockey|puck|power play|goalie|stanley cup)\b", "nfl": r"\b(nfl|quarterback|touchdown|gridiron|super bowl)\b",
+       "mlb": r"\b(mlb|baseball|home run|innings?|pitcher|bullpen)\b", "nba": r"\b(nba|basketball|dunk|three-pointer)\b", "soccer": r"\b(soccer|premier league|mls)\b"}
+CLAIM = re.compile(r"\b(biggest|largest|greatest|first time|first ever|records?|all-time|in history|historic|unprecedented|ever)\b", re.I)
+
 def classify(it):
     t = it["title"].lower()
     base = it["tag"]
     if base in ("media",): return "media"
-    for k, pat in KW:
-        if k == "other" and "nba cup" in t: continue
-        if re.search(pat, t): 
-            # general or mismatched tag -> trust keywords; specific tag wins ties
-            if base not in ("general", k): return base
-            return k
+    hits = [k for k, pat in KW if not (k == "other" and "nba cup" in t) and re.search(pat, t)]
+    if len(hits) > 1:
+        # team nicknames shared by leagues (Jets, Giants, Rangers...): the feed's own tag, then sport context words
+        if base in hits: return base
+        ctx = [k for k in hits if k in CTX and re.search(CTX[k], t)]
+        if len(ctx) == 1: return ctx[0]
+        cnt = {k: len(set(re.findall(dict(KW)[k], t))) for k in hits}
+        top = max(cnt.values())
+        hits = [k for k in hits if cnt[k] == top]
+    if hits:
+        # general or mismatched tag -> trust keywords; specific tag wins ties
+        if base not in ("general", hits[0]): return base
+        return hits[0]
     return base if base != "general" else "other"
 
 # ---------- clustering ----------
@@ -178,16 +189,16 @@ def cluster(items, thresh):
     return clusters
 
 def score(c, now, half_life_h):
-    srcs = {i["source"] for i in c["items"]}
+    srcs = {pages.fam(i["source"]) for i in c["items"]}
     newest = max((i["date"] for i in c["items"] if i["date"]), default=None)
     age_h = (now - newest).total_seconds() / 3600 if newest else 24
     rec = 0.5 ** (max(age_h, 0) / half_life_h)
-    wsum = sum(max(i["w"] for i in c["items"] if i["source"] == s) for s in srcs)
+    wsum = sum(max(i["w"] for i in c["items"] if pages.fam(i["source"]) == s) for s in srcs)
     return (math.log2(1 + len(srcs)) * 3 + wsum * 0.6) * (0.25 + rec)
 
 def rep(c):
     # prefer a heavy-weight source with a reasonably short title
-    return sorted(c["items"], key=lambda i: (-i["w"], len(i["title"])))[0]
+    return sorted(c["items"], key=lambda i: (bool(i.get("gn")), -i["w"], len(i["title"])))[0]
 
 # ---------- rendering ----------
 def clean_title(t, maxlen=110):
@@ -289,7 +300,7 @@ def main():
         c["score"] = score(c, now, cfg.get("half_life_hours", 14))
         r = rep(c); c["rep"] = r
         c["sport"] = max(set(i["sport"] for i in c["items"]), key=[i["sport"] for i in c["items"]].count)
-        c["n"] = len({i["source"] for i in c["items"]})
+        c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
     clusters.sort(key=lambda c: -c["score"])
 
     def mk(c, maxlen=110):
@@ -307,14 +318,15 @@ def main():
                     break
         badge = ""
         if c["n"] >= cfg.get("hot_sources", 25): badge = "Top story"
-        elif newest and c["n"] >= 15 and now.timestamp() - newest < 3600: badge = "Developing"
+        elif newest and c["n"] >= 10 and now.timestamp() - newest < 3600: badge = "Developing"
         return {"link": r["link"], "text": clean_title(r["title"], maxlen), "cluster": c["items"], "n": c["n"], "sport": c["sport"],
                 "hot": False, "newest": newest, "niche": niche(c) if c["sport"] == "other" else None,
-                "img": imgs[0] if imgs else None, "dek": dek, "badge": badge}
+                "img": imgs[0] if imgs else None, "dek": dek, "badge": badge,
+                "flag": "single source" if (c["n"] < 2 and CLAIM.search(r["title"])) else ""}
 
     def short_pick(c, maxlen):
         cand = [i for i in c["items"] if 28 <= len(clean_title(i["title"], 400)) <= maxlen and len(i["title"].split()) >= 4 and not (maxlen <= 62 and re.search(r"\b\d{1,3}-\d{1,3}\b", i["title"])) and not (maxlen <= 62 and GAMERESULT.search(i["title"]) and not NEWSHOOK.search(i["title"]))]
-        return sorted(cand, key=lambda i: (-i["w"], len(i["title"])))[0] if cand else None
+        return sorted(cand, key=lambda i: (bool(i.get("gn")), -i["w"], len(i["title"])))[0] if cand else None
 
     nh = cfg.get("headline_lines", 2)
     lead_n, lead_w = cfg.get("lead_min_sources", 3), cfg.get("lead_min_weight", 1.0)
@@ -384,7 +396,7 @@ def main():
     bcl = cluster(beyond_src, cfg.get("cluster_threshold", 0.55))
     for c in bcl:
         c["score"] = score(c, now, cfg.get("half_life_hours", 14)); c["rep"] = rep(c)
-        c["sport"] = "other"; c["n"] = len({i["source"] for i in c["items"]})
+        c["sport"] = "other"; c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
     bcl = sorted([c for c in bcl if c["n"] >= 3], key=lambda c: -c["score"])[:2]
     beyond = [mk(c) for c in bcl]
     css = (ROOT / "style.css").read_text()
@@ -396,6 +408,7 @@ def main():
     flt = {k: (lambda c, k=k: c["sport"] == k) for k in ("nfl", "cfb", "nba", "cbb", "mlb", "nhl", "soccer")}
     for k in ("golf", "tennis", "motor"): flt[k] = (lambda c, k=k: c["sport"] == "other" and niche(c) == k)
     flt["more"] = lambda c: c["sport"] == "other"
+    (out.parent / "about.html").write_text(pages.render_about(cfg, stats, now, css, js, len(feeds)))
     for k, f in flt.items():
         its = [mk(c) for c in clusters if c["sport"] != "media" and f(c)][:48]
         (out.parent / f"{k}.html").write_text(pages.render_sport(cfg, k, its, stats, now, css, js))
