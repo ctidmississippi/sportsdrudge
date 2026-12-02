@@ -48,16 +48,20 @@
       });
     });
     if (!n) return "";
-    return '<div class="sbhead">Live now &middot; ' + n + (n === 1 ? " game" : " games") + '</div><div class="sb">' + cards.slice(0, 24).join("") + "</div>";
+    var asof = new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+    return '<div class="sbhead">Live now &middot; ' + n + (n === 1 ? " game" : " games") + ' &middot; as of ' + asof + '</div><div class="sb">' + cards.slice(0, 24).join("") + "</div>";
   }
+  var fails = 0;
   function load() {
+    fails = 0;
     Promise.all(LEAGUES.map(function (l) {
       return fetch(BASE + l[0] + "/scoreboard" + (l[2] || "")).then(function (r) { return r.json(); }).then(function (j) {
         return {label: l[1], items: (j.events || []).map(one).filter(Boolean)};
-      }).catch(function () { return {label: l[1], items: []}; });
+      }).catch(function () { fails++; return {label: l[1], items: []}; });
     })).then(function (groups) {
       var live = grid(groups);
       var html = (live || row(groups, ["next"], "NEXT", "nextbar")) + row(groups, ["final"], "FINAL", "finalbar");
+      if (fails === LEAGUES.length) html = '<div class="sbhead off">Live scores unavailable right now &middot; <a href="https://www.espn.com/scoreboard" rel="noopener">ESPN scoreboard</a></div>';
       if (!html) { el.style.display = "none"; return; }
       el.style.display = "block";
       el.innerHTML = html;
