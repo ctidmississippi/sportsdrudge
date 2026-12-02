@@ -193,12 +193,12 @@ def render_sport(cfg, key, items, stats, now, css="", js=""):
 
 
 def render_about(cfg, stats, now, css="", js="", nfeeds=0):
-    sched = "6 AM, 12 PM, 4 PM, 7 PM, 10 PM and 12 AM Central"
+    sched = "every hour from 6 AM to 2 AM Central"
     body = f"""<article class="about">
 <h2 class="pagehead">How this works</h2>
 <p class="dek" style="margin-left:0">Pregame Notes is an automated front page. It reads about {nfeeds or stats['total']} sports news feeds, groups headlines about the same story, and ranks them. No one hand-picks stories, and we do not write the headlines. Every headline links to the original outlet.</p>
 <h3>Updates</h3>
-<p>The page rebuilds {sched}. The time on each story ("12m ago", or a date once it is over a day old) is the newest publication time among the outlets covering it. The live scoreboard at the top reads ESPN's public scoreboard every minute. That feed is unofficial, so if it is down the page says so and links to ESPN's own scoreboard.</p>
+<p>The page rebuilds {sched} (it may shift an hour during daylight saving time). The time on each story ("12m ago", or a date once it is over a day old) is the newest publication time among the outlets covering it. The live scoreboard at the top reads ESPN's public scoreboard every minute. That feed is unofficial, so if it is down the page says so and links to ESPN's own scoreboard.</p>
 <h3>Ranking</h3>
 <p>A story ranks higher when more independent outlets carry it, when those outlets are trusted sources, and when it is recent. Outlets that run the same wire or syndicated copy (for example AP and the newspapers that reprint it, or a newspaper chain's local sites) count as one voice, not many. The count you see is those independent voices.</p>
 <h3>What we leave out</h3>
