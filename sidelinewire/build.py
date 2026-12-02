@@ -10,10 +10,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT))
-import art
+import art, pages
 SPAM = re.compile(r"\b(promo codes?|bonus|odds|predictions?|parlays?|best bets?|betting|sportsbook|draftkings|fanduel|bet365|caesars|prizepicks|how to watch|live stream|where to watch|tv channels?|kickoff times?|start time|fantasy|start 'em|waiver|dfs|player props|power rankings|subscriber chat|mock draft|trivia|this week in|highlights|video|pregame|postgame|post-game|game day|gameday|live blog|live updates|how to watch|game rewind|rewind|recap|preview|take on|taking on|what to know|everything you need|key matchups|game thread|matchup|how to follow|live updates|live blog|live coverage|live thread|scores, recaps|high school|prep football|how to bet|spread|moneyline|over/under|injury report|newsletter|podcast|quiz|slideshow|gallery|news & analysis|news, scores|scores, & standings|scores & standings|scores and standings|schedule, scores|standings|game summary|scoring stats|player stats|career stats|team stats|stat leaders|game log|college football scoring|latest news|sports news|mailbag|sports on tv|open thread|game recap|box score|final score|live score|expert picks|staff picks|week \d+ picks|nfl picks)\b", re.I)
 TEAMPAGE = re.compile(r"\bnews\s*[-–—|]\s*\w+|[-–—|]\s*(?:college football|college basketball|nfl|nba|nhl|mlb|mls|soccer|football|basketball|hockey|baseball)\s*$|\bnews\s*$|\bstats\s*[-–—|]|[-–—|]\s*ncaa\w*\b|\bstats per game\b|\bstats\s*\(\d{4}\)", re.I)
-POLITICS = re.compile(r"\b(trump|biden|harris|vance|congress|senate|senator|white house|democrat|democrats|republican|republicans|supreme court|nvidia|tariff|tariffs|stock market|wall street|federal reserve|inflation|ukraine|russia|gaza|israel|election|immigration|ceo|ai chip|bitcoin|crypto|episodes?|showrunners?|season \d+|box office|movies?|films?|album|netflix|hbo|rings of power|tv series|tv show|streaming series|black friday|cyber monday|gift guide|stock indexes|stock index|stocks|nasdaq|s&p 500|dow jones|treasury|oil prices)\b", re.I)
+POLITICS = re.compile(r"\b(trump|biden|harris|vance|congress|senate|senator|white house|democrat|democrats|republican|republicans|supreme court|nvidia|buffett|berkshire|jensen huang|lawmakers|tariff|tariffs|stock market|wall street|federal reserve|inflation|ukraine|russia|gaza|israel|election|immigration|ceo|ai chip|bitcoin|crypto|episodes?|showrunners?|season \d+|box office|movies?|films?|album|netflix|hbo|rings of power|tv series|tv show|streaming series|black friday|cyber monday|gift guide|stock indexes|stock index|stocks|nasdaq|s&p 500|dow jones|treasury|oil prices)\b", re.I)
+CROSSOVER = re.compile(r"\b(athletes?|players?|coach(?:es)?|league|stadium|sports|olympic\w*|ncaa|nil|college sports|referees?|teams?)\b", re.I)
 DATED = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4}\s*$", re.I)
 GAMERESULT = re.compile(r"\b(blanks?|beats?|tops?|edges?|routs?|downs?|stuns?|holds? off|falls? to|rallies past|rally past|overcomes?|outlasts?|shuts? out|defeats?|wins? over|sinks?|clips?|nips?|squeaks? past|powers? past|cruises? past|survives?|handles?)\b", re.I)
 NEWSHOOK = re.compile(r"\b(records?|playoffs?|championship|finals?|historic|history|injur\w*|fired|trade[sd]?|signs?|agrees?|suspend\w*|retire\w*|dies|death|scandal|arrest\w*|ruled out|clinch\w*|eliminat\w*|title|super bowl|world series|stanley cup|mvp|bench\w*|release[sd]?|comeback|upset|streak|milestone)\b", re.I)
@@ -73,7 +74,7 @@ def parse(data, feed):
     out = []
     for el in root.iter():
         if tag(el) not in ("item", "entry"): continue
-        title = link = date = None
+        title = link = date = img = desc = None
         for ch in el:
             t = tag(ch)
             if t == "title": title = "".join(ch.itertext()).strip()
@@ -83,12 +84,22 @@ def parse(data, feed):
                     link = link  # keep first
             elif t in ("pubdate", "published", "updated", "date") and not date:
                 date = parse_date(ch.text)
+            elif not img and ((t == "thumbnail") or (t == "content" and (ch.get("medium") == "image" or (ch.get("type") or "").startswith("image"))) or (t == "enclosure" and (ch.get("type") or "").startswith("image"))) and (ch.get("url") or "").startswith("https://"):
+                img = ch.get("url")
+            elif t in ("description", "summary") and not desc:
+                desc = "".join(ch.itertext())
         src = feed["name"]
         if title and "news.google.com" in feed["url"] and " - " in title:
             title, src = title.rsplit(" - ", 1)
+        if desc and "news.google.com" not in feed["url"]:
+            d = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", desc))).strip()
+            d = re.sub(r"\s*The post .* appeared first on .*$", "", d).strip()
+            desc = d[:400] if len(d) >= 50 else None
+        else:
+            desc = None
         if title and link:
             out.append({"title": html.unescape(re.sub(r"<[^>]+>", "", title)), "link": link.strip(), "date": date,
-                        "source": src, "tag": feed.get("tag", "general"), "w": float(feed.get("w", 1))})
+                        "source": src, "tag": feed.get("tag", "general"), "w": float(feed.get("w", 1)), "img": img, "desc": desc})
     return out
 
 # ---------- classification ----------
@@ -185,84 +196,6 @@ def clean_title(t, maxlen=110):
     if len(t) > maxlen: t = t[:maxlen].rsplit(" ", 1)[0]
     return t
 
-SPORT_LABEL = {"nfl": "NFL", "cfb": "College Football", "nba": "NBA", "cbb": "College Hoops", "nhl": "NHL", "mlb": "MLB", "soccer": "Soccer", "other": "More Sports", "media": "Sports Media"}
-CLOCKS_L = [("LA", "America/Los_Angeles"), ("CHI", "America/Chicago"), ("NYC", "America/New_York"), ("LON", "Europe/London")]
-CLOCKS_R = [("PAR", "Europe/Paris"), ("MOW", "Europe/Moscow"), ("TYO", "Asia/Tokyo"), ("MEL", "Australia/Melbourne")]
-CLOCK_JS = """(function(){
-  var C=%s;
-  function parts(tz){var h=0,m=0;new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()).forEach(function(p){if(p.type==="hour")h=+p.value%%24;if(p.type==="minute")m=+p.value;});return[h,m];}
-  function fmt(tz){return new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",minute:"2-digit"}).format(new Date());}
-  var els=document.querySelectorAll(".clk");
-  function tick(){C.forEach(function(c,i){var d=els[i];if(!d)return;var t=parts(c),h=t[0],m=t[1];
-    d.querySelector(".h").setAttribute("transform","rotate("+(((h%%12)+m/60)*30)+" 15 15)");
-    d.querySelector(".m").setAttribute("transform","rotate("+(m*6)+" 15 15)");
-    d.classList.toggle("night",h<6||h>=18);d.querySelector(".tm").textContent=fmt(c);});}
-  tick();setInterval(tick,15000);
-})();""" % json.dumps([z for _, z in CLOCKS_L + CLOCKS_R])
-
-def render(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=None):
-    css = (ROOT / "style.css").read_text()
-    jsf = ROOT / "ticker.js"
-    js = (jsf.read_text() if jsf.exists() else "") + "\n" + CLOCK_JS
-    E = html.escape
-    def srcs(it): return sorted({i["source"] for i in it["cluster"]})
-    def outlets(it):
-        s = srcs(it)
-        return f'{len(s)} outlets &middot; ' + E(", ".join(s[:3])) if len(s) > 1 else E(", ".join(s))
-    def a(it, cls="", n=None):
-        return f'<a class="{cls}" href="{E(it["link"])}" title="{E(", ".join(srcs(it)))}" rel="noopener">{E(it["text"])}</a>'
-    def dek(it):
-        s = srcs(it)
-        return f'Reported by {len(s)} outlets, including {E(", ".join(s[:4]))}.' if len(s) > 1 else f'Via {E(s[0])}.'
-    def item(it, big=False):
-        tag = SPORT_LABEL.get(it.get("sport"), "")
-        return (f'<div class="item{" big" if big else ""}{" hot" if it.get("hot") else ""}"><span class="tag">{E(tag)}</span>'
-                f'{a(it)}<small>{outlets(it)}</small></div>')
-    glance = "\n".join(f'<li><div>{a(i)}<small>{outlets(i)}</small></div></li>' for i in topleft)
-    img = f'<div class="photo"><a href="{E(lead["link"])}" rel="noopener"><img src="{lead_img}" alt=""></a></div>' if lead_img else ""
-    h0 = big[0] if big else None
-    h1 = big[1] if len(big) > 1 else None
-    leadhtml = (f'<span class="tag">{E(SPORT_LABEL.get(h0.get("sport"), ""))}</span><h1>{a(h0)}</h1><p class="dek">{dek(h0)}</p>{img}') if h0 else img
-    sidehtml = (f'<span class="tag">{E(SPORT_LABEL.get(h1.get("sport"), ""))}</span><h3>{a(h1)}</h3><p class="dek">{dek(h1)}</p>') if h1 else ""
-    mediahtml = ('<div class="sub"><span class="tag">SPORTS MEDIA</span>' + "".join(f'<h4>{a(i)}</h4><small>{outlets(i)}</small>' for i in media[:4]) + "</div>") if media else ""
-    desc = E(cfg.get("site_description", ""))
-    site = E(cfg["site_name"])
-    surl = E(cfg.get("site_url", ""))
-    colhtml = "".join(f'<div class="cc">{"".join(item(it) for it in col)}</div>' for col in cols)
-    def clocks(lst):
-        return "".join('<div class="clk"><svg viewBox="0 0 30 30"><circle class="face" cx="15" cy="15" r="13.5"/><line class="h" x1="15" y1="15" x2="15" y2="8"/><line class="m" x1="15" y1="15" x2="15" y2="4.5"/></svg>'
-                       f'<span>{n}</span><span class="tm"></span></div>' for n, _ in lst)
-    nav = "".join(f'<a href="https://www.espn.com/{p}/" rel="noopener">{n}</a>' for n, p in
-                  [("NFL", "nfl"), ("College Football", "college-football"), ("NBA", "nba"), ("College Hoops", "mens-college-basketball"), ("MLB", "mlb"), ("NHL", "nhl"), ("Soccer", "soccer"), ("Golf", "golf"), ("Tennis", "tennis")])
-    local = now.astimezone(timezone(timedelta(hours=cfg.get("utc_offset", -6))))
-    stamp = local.strftime("%A, %B %-d, %Y · updated %-I:%M %p")
-    day = local.strftime("%A, %B %-d, %Y")
-    return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{site}</title>
-<meta name="description" content="{desc}">
-<meta property="og:type" content="website"><meta property="og:title" content="{site}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{surl}">
-<meta name="twitter:card" content="summary"><meta name="twitter:title" content="{site}"><meta name="twitter:description" content="{desc}">
-<meta name="theme-color" content="#f7f4dc">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2314130f'/%3E%3Ctext x='32' y='47' font-size='42' font-weight='bold' text-anchor='middle' fill='%23f7f4dc' font-family='Georgia'%3EP%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
-<style>{css}</style></head><body><div class="wrap">
-<div class="strip"><div><a class="pill" href="https://www.espn.com/scoreboard" rel="noopener">Scores</a></div><div class="dt"><b>{day}</b></div></div>
-<div id="ticker"></div>
-<header class="mast"><div class="tagline">Everything in sports, from every outlet, in one place</div>
-<div class="mrow"><div class="clocks l">{clocks(CLOCKS_L)}</div><h1 class="logo">{site}</h1><div class="clocks r">{clocks(CLOCKS_R)}</div></div></header>
-<nav><a class="on" href="./">Home</a>{nav}<a class="end" href="https://www.espn.com/scoreboard" rel="noopener">All Scores &rarr;</a></nav>
-<main class="grid">
-<section><h2 class="glance">The Day<br>at a Glance</h2><div class="upd"><i></i> Updated {local.strftime("%-I:%M %p")} CT</div><ol class="g">{glance}</ol></section>
-<section class="leadc">{leadhtml}</section>
-<section class="side">{sidehtml}{mediahtml}</section>
-</main>
-<div class="cols">{colhtml}</div>
-<footer>{stamp} · {stats['ok']} of {stats['total']} sources reporting. Headlines link to the original outlets.</footer>
-</div><script>{js}</script>
-</body></html>"""
-
-# ---------- lead image ----------
 def pick_lead_image(cfg, lead):
     """A user-supplied photo whose keywords match the top story wins; otherwise
     an original sport-matched illustration. Rules live in assets/leads.json:
@@ -345,7 +278,9 @@ def main():
         print("Too few items; refusing to overwrite the page.", file=sys.stderr); sys.exit(2)
 
     before = len(items)
-    items = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not offtopic(i["title"])]
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"])]
+    items = [i for i in base if not offtopic(i["title"])]
+    beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]
     print(f"filtered {before - len(items)} promo/betting items", file=sys.stderr)
     for it in items:
         it["sport"] = classify(it)
@@ -359,7 +294,23 @@ def main():
 
     def mk(c, maxlen=110):
         r = c["rep"]
-        return {"link": r["link"], "text": clean_title(r["title"], maxlen), "cluster": c["items"], "n": c["n"], "sport": c["sport"], "hot": False}
+        ds = [i["date"] for i in c["items"] if i["date"]]
+        newest = int(max(ds).timestamp()) if ds else None
+        imgs = [i["img"] for i in sorted(c["items"], key=lambda i: -i["w"]) if i.get("img")]
+        dek = ""
+        if c["n"] >= 2:
+            rt = norm_tokens(r["title"])
+            for i in sorted(c["items"], key=lambda i: -i["w"]):
+                d = i.get("desc")
+                if d and sim(norm_tokens(d), rt) < 0.7 and not d.lower().startswith(r["title"][:30].lower()):
+                    dek = d if len(d) <= 170 else d[:170].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+                    break
+        badge = ""
+        if c["n"] >= cfg.get("hot_sources", 25): badge = "Top story"
+        elif newest and c["n"] >= 8 and now.timestamp() - newest < 5400: badge = "Developing"
+        return {"link": r["link"], "text": clean_title(r["title"], maxlen), "cluster": c["items"], "n": c["n"], "sport": c["sport"],
+                "hot": False, "newest": newest, "niche": niche(c) if c["sport"] == "other" else None,
+                "img": imgs[0] if imgs else None, "dek": dek, "badge": badge}
 
     def short_pick(c, maxlen):
         cand = [i for i in c["items"] if 28 <= len(clean_title(i["title"], 400)) <= maxlen and len(i["title"].split()) >= 4 and not (maxlen <= 62 and re.search(r"\b\d{1,3}-\d{1,3}\b", i["title"])) and not (maxlen <= 62 and GAMERESULT.search(i["title"]) and not NEWSHOOK.search(i["title"]))]
@@ -430,8 +381,24 @@ def main():
         cols.append(items_)
     lead = top[0] if top else {"link": "#"}
     lead_img = pick_lead_image(cfg, lead)
-    page = render(cfg, cols, lead, top, topleft, {"ok": ok, "total": len(report), "clusters": len(clusters)}, fetched, lead_img, media)
+    bcl = cluster(beyond_src, cfg.get("cluster_threshold", 0.55))
+    for c in bcl:
+        c["score"] = score(c, now, cfg.get("half_life_hours", 14)); c["rep"] = rep(c)
+        c["sport"] = "other"; c["n"] = len({i["source"] for i in c["items"]})
+    bcl = sorted([c for c in bcl if c["n"] >= 3], key=lambda c: -c["score"])[:2]
+    beyond = [mk(c) for c in bcl]
+    css = (ROOT / "style.css").read_text()
+    jsf = ROOT / "ticker.js"
+    js = jsf.read_text() if jsf.exists() else ""
+    stats = {"ok": ok, "total": len(report), "clusters": len(clusters)}
+    page = pages.render_index(cfg, cols, lead, top, topleft, stats, now, lead_img, media, beyond, css, js)
     out = Path(args.out); out.parent.mkdir(parents=True, exist_ok=True); out.write_text(page)
+    flt = {k: (lambda c, k=k: c["sport"] == k) for k in ("nfl", "cfb", "nba", "cbb", "mlb", "nhl", "soccer")}
+    for k in ("golf", "tennis", "motor"): flt[k] = (lambda c, k=k: c["sport"] == "other" and niche(c) == k)
+    flt["more"] = lambda c: c["sport"] == "other"
+    for k, f in flt.items():
+        its = [mk(c) for c in clusters if c["sport"] != "media" and f(c)][:48]
+        (out.parent / f"{k}.html").write_text(pages.render_sport(cfg, k, its, stats, now, css, js))
     print(f"wrote {out} ({len(page)//1024} KB)", file=sys.stderr)
 
 if __name__ == "__main__":
