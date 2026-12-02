@@ -19,7 +19,7 @@
     var detail = t.shortDetail || "";
     if (t.state === "pre") { var d = new Date(ev.date), when = isNaN(d) ? detail : d.toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"}); return {kind: "next", text: name(a) + " at " + name(h) + " (" + when + ")"}; }
     var score = name(a) + " " + a.score + ", " + name(h) + " " + h.score;
-    if (t.state === "in") return {kind: "live", text: score + " (" + detail + ")"};
+    if (t.state === "in") return {kind: "live", text: score + " (" + detail + ")", an: name(a), as: a.score, hn: name(h), hs: h.score, detail: detail};
     return {kind: "final", text: score + " (" + (t.completed ? "FINAL" : detail) + ")"};
   }
   function row(groups, kinds, badge, cls) {
@@ -38,14 +38,26 @@
     var dur = Math.max(40, Math.round(html.length / 18));
     return '<div class="row ' + cls + '"><span class="badge">' + badge + '</span><div class="win"><div class="track" style="animation-duration:' + dur + 's">' + html + "</div></div></div>";
   }
+  function grid(groups) {
+    var cards = [], n = 0;
+    groups.forEach(function (g) {
+      g.items.forEach(function (it) {
+        if (it.kind !== "live") return;
+        n++;
+        cards.push('<div class="gc"><div class="lgt">' + esc(g.label) + '</div><div class="tm2"><span>' + esc(it.an) + "</span><b>" + esc(it.as) + '</b></div><div class="tm2"><span>' + esc(it.hn) + "</span><b>" + esc(it.hs) + '</b></div><div class="st">' + esc(it.detail) + "</div></div>");
+      });
+    });
+    if (!n) return "";
+    return '<div class="sbhead">Live now &middot; ' + n + (n === 1 ? " game" : " games") + '</div><div class="sb">' + cards.slice(0, 24).join("") + "</div>";
+  }
   function load() {
     Promise.all(LEAGUES.map(function (l) {
       return fetch(BASE + l[0] + "/scoreboard" + (l[2] || "")).then(function (r) { return r.json(); }).then(function (j) {
         return {label: l[1], items: (j.events || []).map(one).filter(Boolean)};
       }).catch(function () { return {label: l[1], items: []}; });
     })).then(function (groups) {
-      var hasLive = groups.some(function (g) { return g.items.some(function (it) { return it.kind === "live"; }); });
-      var html = (hasLive ? row(groups, ["live"], "LIVE", "livebar") : row(groups, ["next"], "NEXT", "nextbar")) + row(groups, ["final"], "FINAL", "finalbar");
+      var live = grid(groups);
+      var html = (live || row(groups, ["next"], "NEXT", "nextbar")) + row(groups, ["final"], "FINAL", "finalbar");
       if (!html) { el.style.display = "none"; return; }
       el.style.display = "block";
       el.innerHTML = html;
