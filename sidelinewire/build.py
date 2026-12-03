@@ -17,6 +17,8 @@ POLITICS = re.compile(r"\b(trump|biden|harris|vance|congress|senate|senator|whit
 CROSSOVER = re.compile(r"\b(athletes?|players?|coach(?:es)?|league|stadium|sports|olympic\w*|ncaa|nil|college sports|referees?|teams?)\b", re.I)
 DATED = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4}\s*$", re.I)
 GAMERESULT = re.compile(r"\b(blanks?|beats?|tops?|edges?|routs?|downs?|stuns?|holds? off|falls? to|rallies past|rally past|overcomes?|outlasts?|shuts? out|defeats?|wins? over|sinks?|clips?|nips?|squeaks? past|powers? past|cruises? past|survives?|handles?)\b", re.I)
+VIEWING = re.compile(r"\b(how to watch|where to watch|how to stream|watch live|live ?stream(?:ing)?|tv channel|tv schedule|start time|kickoff time|game preview|odds|predictions?)\b", re.I)
+HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\b", re.I)
 NEWSHOOK = re.compile(r"\b(records?|playoffs?|championship|finals?|historic|history|injur\w*|fired|trade[sd]?|signs?|agrees?|suspend\w*|retire\w*|dies|death|scandal|arrest\w*|ruled out|clinch\w*|eliminat\w*|title|super bowl|world series|stanley cup|mvp|bench\w*|release[sd]?|comeback|upset|streak|milestone)\b", re.I)
 MEDIA_OK = re.compile(r"\b(espn|fox sports|fox|nbc|cbs|abc|tnt|amazon|dazn|peacock|paramount|broadcast\w*|rights|ratings|viewership|viewers|network|streaming|tv deal|media deal|sponsor\w*|nil|conference|ncaa|athletic director|commissioner|league|team|teams|owner|franchise|stadium|coach|coaches|players?|athletes?|sports|nfl|nba|mlb|nhl|fifa|ufc|wnba|college sports|anchor|analyst|commentator|announcer|play-by-play|valuation|revenue|tickets?|pricing|sec|big ten|alberts)\b", re.I)
 def media_ok(c):
@@ -331,7 +333,7 @@ def main():
             rt = norm_tokens(r["title"])
             for i in sorted(c["items"], key=lambda i: -i["w"]):
                 d = i.get("desc")
-                if d and sim(norm_tokens(d), rt) < 0.7 and len(norm_tokens(d) & rt) >= 2 and not d.lower().startswith(r["title"][:30].lower()):
+                if d and not VIEWING.search(d) and sim(norm_tokens(d), rt) < 0.7 and len(norm_tokens(d) & rt) >= 2 and not d.lower().startswith(r["title"][:30].lower()):
                     dek = d if len(d) <= 170 else d[:170].rsplit(" ", 1)[0].rstrip(",;:") + "…"
                     break
         badge = ""
@@ -359,11 +361,11 @@ def main():
         return any(sum(k in t for t in low) >= 0.5 * len(low) for k in ks)
 
     def short_pick(c, maxlen):
-        cand = [i for i in c["items"] if coherent(c, i) and 28 <= len(clean_title(i["title"], 400)) <= maxlen and len(i["title"].split()) >= 4 and not (maxlen <= 62 and re.search(r"\b\d{1,3}-\d{1,3}\b", i["title"])) and not (maxlen <= 62 and GAMERESULT.search(i["title"]) and not NEWSHOOK.search(i["title"]))]
+        cand = [i for i in c["items"] if coherent(c, i) and 28 <= len(clean_title(i["title"], 400)) <= maxlen and len(i["title"].split()) >= 4 and not (maxlen <= 62 and (VIEWING.search(i["title"]) or HOSTING.search(i["title"]))) and not (maxlen <= 62 and re.search(r"\b\d{1,3}-\d{1,3}\b", i["title"])) and not (maxlen <= 62 and GAMERESULT.search(i["title"]) and not NEWSHOOK.search(i["title"]))]
         return sorted(cand, key=lambda i: (not (c.get("evt") and re.search(r"lock(?:s|ed)? (?:out|its|the|players)|lockout (?:begins|is on|starts)", i["title"], re.I)), bool(i.get("gn")), -i["w"], len(i["title"])))[0] if cand else None
 
     nh = cfg.get("headline_lines", 2)
-    lead_n, lead_w = cfg.get("lead_min_sources", 3), cfg.get("lead_min_weight", 1.0)
+    lead_n, lead_w = max(cfg.get("lead_min_sources", 3), 5), cfg.get("lead_min_weight", 1.0)
 
     def choose(strict):
         top, topleft, used = [], [], set()
