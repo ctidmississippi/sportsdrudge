@@ -17,6 +17,7 @@ POLITICS = re.compile(r"\b(trump|biden|harris|vance|congress|senate|senator|whit
 CROSSOVER = re.compile(r"\b(athletes?|players?|coach(?:es)?|league|stadium|sports|olympic\w*|ncaa|nil|college sports|referees?|teams?)\b", re.I)
 DATED = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4}\s*$", re.I)
 GAMERESULT = re.compile(r"\b(blanks?|beats?|tops?|edges?|routs?|downs?|stuns?|holds? off|falls? to|rallies past|rally past|overcomes?|outlasts?|shuts? out|defeats?|wins? over|sinks?|clips?|nips?|squeaks? past|powers? past|cruises? past|survives?|handles?)\b", re.I)
+NONLATIN = re.compile(r"[\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]")
 VIEWING = re.compile(r"\b(how to watch|where to watch|how to stream|watch live|live ?stream(?:ing)?|tv channel|tv schedule|start time|kickoff time|game preview|odds|predictions?)\b", re.I)
 HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\b", re.I)
 NEWSHOOK = re.compile(r"\b(records?|playoffs?|championship|finals?|historic|history|injur\w*|fired|trade[sd]?|signs?|agrees?|suspend\w*|retire\w*|dies|death|scandal|arrest\w*|ruled out|clinch\w*|eliminat\w*|title|super bowl|world series|stanley cup|mvp|bench\w*|release[sd]?|comeback|upset|streak|milestone)\b", re.I)
@@ -332,7 +333,7 @@ def main():
         print("Too few items; refusing to overwrite the page.", file=sys.stderr); sys.exit(2)
 
     before = len(items)
-    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"])]
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"])]
     items = [i for i in base if not offtopic(i["title"])]
     beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]
     print(f"filtered {before - len(items)} promo/betting items", file=sys.stderr)
