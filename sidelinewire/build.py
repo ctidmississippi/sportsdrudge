@@ -233,6 +233,45 @@ def pick_lead_image(cfg, lead):
         return f"data:{mime};base64," + base64.b64encode(lp.read_bytes()).decode()
     return art.data_uri(lead.get("sport", ""), text)
 
+
+def img_width(url):
+    """Pixel width of a remote image from its first bytes (JPEG/PNG/WebP/GIF); None if unknown."""
+    import urllib.request, struct
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 PregameNotes", "Range": "bytes=0-131071"})
+        b = urllib.request.urlopen(req, timeout=8).read(131072)
+    except Exception:
+        return None
+    try:
+        if b[:8] == b"\x89PNG\r\n\x1a\n": return struct.unpack(">I", b[16:20])[0]
+        if b[:6] in (b"GIF87a", b"GIF89a"): return struct.unpack("<H", b[6:8])[0]
+        if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+            k = b[12:16]
+            if k == b"VP8X": return 1 + int.from_bytes(b[24:27], "little")
+            if k == b"VP8 ": return struct.unpack("<H", b[26:28])[0] & 0x3FFF
+            if k == b"VP8L": return 1 + (int.from_bytes(b[21:25], "little") & 0x3FFF)
+        if b[:2] == b"\xff\xd8":
+            i = 2
+            while i + 9 < len(b):
+                if b[i] != 0xFF: i += 1; continue
+                m = b[i + 1]
+                if m in (0xD8, 0x01) or 0xD0 <= m <= 0xD7: i += 2; continue
+                ln = struct.unpack(">H", b[i + 2:i + 4])[0]
+                if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC): return struct.unpack(">H", b[i + 7:i + 9])[0]
+                i += 2 + ln
+    except Exception:
+        return None
+    return None
+
+def best_img(urls, minw):
+    """First candidate (publisher's larger variant tried first) that is at least minw pixels wide."""
+    for u in urls:
+        for v in dict.fromkeys([re.sub(r"/standard/\d+/", "/standard/976/", u), u]):
+            w = img_width(v)
+            if w and w >= minw: return v
+    return None
+
+
 # ---------- main ----------
 def main():
     ap = argparse.ArgumentParser()
@@ -342,7 +381,7 @@ def main():
         if badge and not coherent(c, r): badge = ""
         return {"link": r["link"], "text": clean_title(r["title"], maxlen), "cluster": c["items"], "n": c["n"], "sport": c["sport"],
                 "hot": False, "newest": newest, "niche": niche(c) if c["sport"] == "other" else None,
-                "img": imgs[0] if imgs else None, "dek": dek, "badge": badge,
+                "img": imgs[0] if imgs else None, "imgs": imgs[:8], "dek": dek, "badge": badge,
                 "flag": "single source" if (c["n"] < 2 and CLAIM.search(r["title"])) else ""}
 
     GENERIC_CAPS = {"nfl", "nba", "nhl", "mlb", "ncaa", "college", "football", "basketball", "day", "week", "national", "signing", "top", "class", "final", "game", "season", "news", "report", "report:", "update", "live", "sources", "source", "what", "which", "when", "where", "here", "this", "that", "with", "from", "after", "before", "will", "have"}
@@ -390,6 +429,8 @@ def main():
     top, topleft, used = choose(True)
     if len(top) < nh or len(topleft) < 4:
         top, topleft, used = choose(False)
+    for k_, m_ in enumerate(top[:2]):
+        m_["img"] = best_img(m_.get("imgs", []), cfg.get("lead_min_px", 600) if k_ == 0 else cfg.get("thumb_min_px", 400))
     rest = [c for c in clusters if id(c) not in used]
     mcl = [c for c in rest if c["sport"] == "media" and media_ok(c)][: cfg.get("media_items", 8)]
     mused = {id(c) for c in mcl}
