@@ -367,7 +367,11 @@ def main():
 
     def choose(strict):
         top, topleft, used = [], [], set()
-        for c in clusters:
+        ANN = re.compile(r"lock(?:s|ed)? (?:out|its|the|players)|lockout (?:begins|is on|starts)", re.I)
+        def announces(c):
+            p = short_pick(c, 62) if c.get("evt") else None
+            return 0 if p and ANN.search(p["title"]) else 1
+        for c in sorted(clusters, key=announces):
             if c["sport"] == "media": continue
             trusted = c["n"] >= lead_n and max(i["w"] for i in c["items"]) >= lead_w
             if len(top) < nh and (trusted or not strict):
