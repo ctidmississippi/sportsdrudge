@@ -29,7 +29,7 @@ def offtopic(title):
     return not any(re.search(p, t) for _, p in KW)
 SPAM2 = re.compile(r"\(\s*(?:[A-Za-z]+\s+)?\d{1,2}[ /]+[A-Za-z]+,?\s+\d{4}\s*\)|\(\s*[A-Za-z]+\s+\d{1,2},?\s+\d{4}\s*\)|\(\s*\d{1,2}/\d{1,2}/\d{2,4}\s*\)")
 UA = "Mozilla/5.0 (compatible; SidelineWire/1.0; +https://github.com)"
-STOP = set("a an the of to in on at for and or vs v with as by is are be from after before over into its it his her their will not out up new says say report reports reportedly per via just".split())
+STOP = set("signing national recruiting class classes 2026 2027 a an the of to in on at for and or vs v with as by is are be from after before over into its it his her their will not out up new says say report reports reportedly per via just".split())
 
 # ---------- config ----------
 def load_config():
