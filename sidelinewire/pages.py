@@ -144,7 +144,7 @@ def shell(cfg, body, now, stats, js, css, active="home", title=None):
 </body></html>"""
 
 
-HOW_CSS = """.how{border-top:2px solid #14130f;margin:18px 0 6px;padding-top:9px}
+HOW_CSS = """.how{border-top:2px solid #14130f;margin:18px 0 6px;padding-top:9px;text-align:left}
 .how .hl{display:flex;justify-content:space-between;align-items:baseline;font:600 10px/1 'Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#14130f}
 .how .hl span{font-weight:500;letter-spacing:0;text-transform:none;color:#8d8a78;font-size:11px}
 .how .r{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:7px 0;border-bottom:1px dashed var(--rule,#cfc9a4)}
@@ -163,6 +163,9 @@ def how_box(lead, show=3, cap=15):
     """One row per outlet family showing that outlet's own headline for the lead story."""
     cl = (lead or {}).get("cluster") or []
     rows, seen_f, seen_t = [], set(), set()
+    _w = lambda x: {w for w in re.findall(r"[a-z]{4,}", x.lower()) if w not in {"with", "that", "this", "from", "after", "before", "will", "over", "into", "what", "have", "about"}}
+    lw = _w(lead.get("text", ""))
+    cl = [i for i in cl if len(lw & _w(i["title"])) >= 2]
     for i in sorted(cl, key=lambda i: (-i["w"], -(i["date"].timestamp() if i.get("date") else 0))):
         f = fam(i["source"]); t = re.sub(r"\W+", " ", i["title"].lower()).strip()
         if f in seen_f or t in seen_t or not i.get("link"): continue
