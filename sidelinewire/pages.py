@@ -131,11 +131,11 @@ def shell(cfg, body, now, stats, js, css, active="home", title=None):
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2314130f'/%3E%3Ctext x='32' y='47' font-size='42' font-weight='bold' text-anchor='middle' fill='%23f7f4dc' font-family='Georgia'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
 <style>{css}</style></head><body><div class="wrap">
-<div class="strip"><div><a class="pill" href="https://www.espn.com/scoreboard" rel="noopener">Scores</a></div><div class="dt"><b>{day}</b></div></div>
+<div class="strip"><div><a class="pill" href="scores.html">Scores</a></div><div class="dt"><b>{day}</b></div></div>
 <div id="ticker"></div>
 <header class="mast"><div class="tagline">Everything in sports, from every outlet, in one place</div>
 <div class="mrow"><div class="clocks l">{clocks(CLOCKS_L)}</div><h1 class="logo"><a href="./">{site}</a></h1><div class="clocks r">{clocks(CLOCKS_R)}</div></div></header>
-<nav><a{" class=on" if active == "home" else ""} href="./">Home</a>{nav}<a class="end" href="https://www.espn.com/scoreboard" rel="noopener">All Scores &rarr;</a></nav>
+<nav><a{" class=on" if active == "home" else ""} href="./">Home</a>{nav}<a class="end" href="scores.html">All Scores &rarr;</a></nav>
 {body}
 <footer>{stamp} · {stats['ok']} of {stats['total']} sources reporting. Headlines link to the original outlets. <a href="about.html">How this works</a> &middot; <a href="https://www.espn.com/scoreboard" rel="noopener">Official scores: ESPN</a></footer>
 </div><script>{js}
@@ -217,3 +217,113 @@ def render_about(cfg, stats, now, css="", js="", nfeeds=0):
 <p>{stats['ok']} of {stats['total']} sources reported in the latest update.</p>
 </article>"""
     return shell(cfg, body, now, stats, js, css, "about", title="How this works")
+
+SCORES_JS = r"""(function () {
+  var root = document.getElementById("scores");
+  if (!root) return;
+  var LG = [
+    ["football/nfl", "NFL"], ["basketball/nba", "NBA"], ["hockey/nhl", "NHL"],
+    ["football/college-football", "College Football", "groups=80&limit=400"],
+    ["basketball/mens-college-basketball", "Men's College Hoops", "groups=50&limit=400"],
+    ["basketball/womens-college-basketball", "Women's College Hoops", "groups=50&limit=400"],
+    ["baseball/mlb", "MLB"], ["soccer/eng.1", "Premier League"], ["soccer/esp.1", "La Liga"],
+    ["soccer/ger.1", "Bundesliga"], ["soccer/ita.1", "Serie A"], ["soccer/fra.1", "Ligue 1"],
+    ["soccer/uefa.champions", "Champions League"], ["soccer/usa.1", "MLS"]
+  ];
+  var BASE = "https://site.api.espn.com/apis/site/v2/sports/";
+  var off = 0, pick = "all", data = [], failed = 0, stamp = "";
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
+  function ymd(d) { return d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2); }
+  function day() { var d = new Date(); d.setDate(d.getDate() + off); return d; }
+  function game(ev) {
+    var c = ev.competitions && ev.competitions[0];
+    if (!c) return null;
+    var t = (ev.status && ev.status.type) || {}, h, a;
+    (c.competitors || []).forEach(function (x) { if (x.homeAway === "home") h = x; else a = x; });
+    if (!h || !a) return null;
+    var link = ""; (ev.links || []).forEach(function (l) { if (!link && l.href) link = l.href; });
+    var when = new Date(ev.date);
+    function side(x) {
+      var tm = x.team || {};
+      return {n: tm.shortDisplayName || tm.displayName || tm.abbreviation || "?", s: x.score, r: x.records && x.records[0] ? x.records[0].summary : "", w: !!x.winner};
+    }
+    return {st: t.state || "pre", detail: t.shortDetail || "", date: when, a: side(a), h: side(h), link: link,
+            time: isNaN(when) ? (t.shortDetail || "") : when.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})};
+  }
+  function card(g) {
+    var status = g.st === "in" ? '<span class="lv">LIVE</span> ' + esc(g.detail) : g.st === "post" ? esc(g.detail || "Final") : esc(g.time);
+    function line(s) {
+      return '<div class="tl' + (s.w ? " w" : "") + '"><span>' + esc(s.n) + (s.r ? ' <i>' + esc(s.r) + "</i>" : "") + "</span><b>" + (g.st === "pre" ? "" : esc(s.s)) + "</b></div>";
+    }
+    var inner = '<div class="gs ' + g.st + '">' + status + "</div>" + line(g.a) + line(g.h);
+    return g.link ? '<a class="sc" href="' + esc(g.link) + '" rel="noopener">' + inner + "</a>" : '<div class="sc">' + inner + "</div>";
+  }
+  function draw() {
+    var d = day(), label = d.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"});
+    var tabs = '<button data-l="all" class="' + (pick === "all" ? "on" : "") + '">All</button>';
+    var secs = "", total = 0;
+    data.forEach(function (g, i) {
+      if (!g.items.length) return;
+      total += g.items.length;
+      tabs += '<button data-l="' + i + '" class="' + (pick === String(i) ? "on" : "") + '">' + esc(g.label) + " <em>" + g.items.length + "</em></button>";
+      if (pick !== "all" && pick !== String(i)) return;
+      var order = {in: 0, pre: 1, post: 2};
+      var its = g.items.slice().sort(function (x, y) { return order[x.st] - order[y.st] || x.date - y.date; });
+      secs += '<section class="ls"><h3>' + esc(g.label) + '</h3><div class="sg">' + its.map(card).join("") + "</div></section>";
+    });
+    var msg = "";
+    if (failed === LG.length) msg = '<p class="none">Scores are unavailable right now. <a href="https://www.espn.com/scoreboard" rel="noopener">Try ESPN\'s scoreboard</a>.</p>';
+    else if (!total) msg = '<p class="none">No games scheduled for this day.</p>';
+    root.innerHTML = '<div class="dbar"><button data-d="-1" aria-label="Previous day">&larr;</button><b>' + esc(label) + "</b><button data-d=\"1\" aria-label=\"Next day\">&rarr;</button>" +
+      (off ? '<button data-d="0" class="td">Today</button>' : "") + '</div><div class="tabs">' + tabs + "</div>" + msg + secs +
+      '<p class="asof">' + (stamp ? "Updated " + esc(stamp) + (off === 0 ? " &middot; refreshes every minute" : "") + " &middot; " : "") + 'Scores from ESPN\'s public feed (unofficial); tap a game for ESPN\'s full box score.</p>';
+  }
+  function load() {
+    var mine = off; failed = 0;
+    Promise.all(LG.map(function (l) {
+      var url = BASE + l[0] + "/scoreboard?dates=" + ymd(day()) + (l[2] ? "&" + l[2] : "");
+      return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+        return {label: l[1], items: (j.events || []).map(game).filter(Boolean)};
+      }).catch(function () { failed++; return {label: l[1], items: []}; });
+    })).then(function (g) {
+      if (mine !== off) return;
+      data = g; stamp = new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+      if (pick !== "all" && !(data[+pick] && data[+pick].items.length)) pick = "all";
+      draw();
+    });
+  }
+  root.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button") : null;
+    if (!b) return;
+    if (b.hasAttribute("data-d")) { var v = +b.getAttribute("data-d"); off = v === 0 ? 0 : off + v; data = []; root.querySelector(".dbar b").textContent = "Loading…"; load(); }
+    else if (b.hasAttribute("data-l")) { pick = b.getAttribute("data-l"); draw(); }
+  });
+  root.innerHTML = '<p class="none">Loading scores…</p>';
+  load();
+  setInterval(function () { if (off === 0 && !document.hidden) load(); }, 60000);
+})();
+"""
+
+SCORES_CSS = r"""#ticker{display:none!important}
+#scores .dbar{display:flex;align-items:center;gap:12px;margin:10px 0 14px;font:500 15px/1 'Inter',sans-serif}
+#scores .dbar b{font-family:'Newsreader',serif;font-weight:500;font-size:22px;min-width:0}
+#scores button{font:500 12px/1 'Inter',sans-serif;border:1px solid var(--rule);background:#fff8;border-radius:3px;padding:7px 10px;cursor:pointer;color:inherit}
+#scores button:hover{background:#fff}
+#scores .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+#scores .tabs button.on{background:#14130f;color:#f7f4dc;border-color:#14130f}
+#scores .tabs em{font-style:normal;opacity:.55;margin-left:3px}
+#scores .ls h3{font:600 10px/1 'Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8d8a78;margin:18px 0 8px}
+#scores .sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+#scores .sc{display:block;border:1px solid var(--rule);background:#fff9;border-radius:3px;padding:9px 11px;font:500 13px/1.4 'Inter',sans-serif;color:inherit;text-decoration:none}
+#scores a.sc:hover{background:#fff}
+#scores .gs{font:600 10.5px/1 'Inter',sans-serif;color:#7d7a69;margin-bottom:6px}
+#scores .gs.in{color:var(--red)}#scores .lv{letter-spacing:.1em}
+#scores .tl{display:flex;justify-content:space-between;gap:8px}
+#scores .tl i{font-style:normal;color:#8d8a78;font-size:11px;margin-left:3px}
+#scores .tl.w{font-weight:600}#scores .tl b{font-weight:600}
+#scores .none{color:#7d7a69;font:15px/1.5 'Inter',sans-serif;margin:24px 0}
+#scores .asof{color:#8d8a78;font:11px/1.5 'Inter',sans-serif;margin:22px 0 4px}"""
+
+def render_scores(cfg, stats, now, css=""):
+    body = '<style>' + SCORES_CSS + '</style><article class="about"><h2 class="pagehead">Scores</h2><div id="scores"></div></article>'
+    return shell(cfg, body, now, stats, SCORES_JS, css, "scores", "Scores")
