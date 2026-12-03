@@ -318,7 +318,7 @@ def main():
         print("landmark event terms:", {k: len(ev_fams[k]) for k in hot_ev}, file=sys.stderr)
         for c in clusters:
             hits = sum(1 for i in c["items"] if EVENT.search(i["title"]) and re.sub(r"\W", "", EVENT.search(i["title"]).group(1).lower())[:5] in hot_ev)
-            if hits and c["n"] >= 2: c["score"] += 200 + 10 * c["n"]
+            if hits and c["n"] >= 2: c["score"] += 200 + 10 * c["n"]; c["evt"] = True
     clusters.sort(key=lambda c: -c["score"])
 
     def mk(c, maxlen=110):
@@ -360,7 +360,7 @@ def main():
 
     def short_pick(c, maxlen):
         cand = [i for i in c["items"] if coherent(c, i) and 28 <= len(clean_title(i["title"], 400)) <= maxlen and len(i["title"].split()) >= 4 and not (maxlen <= 62 and re.search(r"\b\d{1,3}-\d{1,3}\b", i["title"])) and not (maxlen <= 62 and GAMERESULT.search(i["title"]) and not NEWSHOOK.search(i["title"]))]
-        return sorted(cand, key=lambda i: (bool(i.get("gn")), -i["w"], len(i["title"])))[0] if cand else None
+        return sorted(cand, key=lambda i: (not (c.get("evt") and re.search(r"lock(?:s|ed)? (?:out|its|the|players)|lockout (?:begins|is on|starts)", i["title"], re.I)), bool(i.get("gn")), -i["w"], len(i["title"])))[0] if cand else None
 
     nh = cfg.get("headline_lines", 2)
     lead_n, lead_w = cfg.get("lead_min_sources", 3), cfg.get("lead_min_weight", 1.0)
