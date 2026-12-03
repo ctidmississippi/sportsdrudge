@@ -148,8 +148,13 @@ def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=N
     nowts = int(now.timestamp())
     glance = "\n".join(f'<li><div>{link(i)}<small>{meta(i, nowts)}</small></div></li>' for i in topleft)
     credit = f'<div class="credit">{E(cfg["lead_credit"])}</div>' if cfg.get("lead_credit") else ""
-    img = f'<div class="photo"><a href="{E(lead["link"])}" rel="noopener"><img src="{lead_img}" alt=""></a>{credit}</div>' if lead_img else ""
     h0 = big[0] if big else None
+    if h0 and h0.get("img"):
+        img = (f'<div class="photo"><a href="{E(lead["link"])}" rel="noopener"><img src="{E(h0["img"])}" alt="" referrerpolicy="no-referrer" '
+               f'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'\'">'
+               + (f'<img src="{lead_img}" alt="" style="display:none">' if lead_img else "") + '</a></div>')
+    else:
+        img = f'<div class="photo"><a href="{E(lead["link"])}" rel="noopener"><img src="{lead_img}" alt=""></a>{credit}</div>' if lead_img else ""
     h1 = big[1] if len(big) > 1 else None
 
     def dek(it):
