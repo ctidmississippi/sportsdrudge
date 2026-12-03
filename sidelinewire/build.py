@@ -143,6 +143,8 @@ def classify(it):
     t = it["title"].lower()
     base = it["tag"]
     if base in ("media",): return "media"
+    if re.search(r"signing day|recruiting class|class of 20\d\d|transfer portal|national letter of intent|\bcommits? to\b", t) and not re.search(r"\b(nba|nfl|nhl|mlb)\b", t):
+        return "cbb" if re.search(r"basketball|hoops", t) else "cfb"
     hits = [k for k, pat in KW if not (k == "other" and "nba cup" in t) and re.search(pat, t)]
     if len(hits) > 1:
         # team nicknames shared by leagues (Jets, Giants, Rangers...): the feed's own tag, then sport context words
@@ -313,7 +315,7 @@ def main():
             rt = norm_tokens(r["title"])
             for i in sorted(c["items"], key=lambda i: -i["w"]):
                 d = i.get("desc")
-                if d and sim(norm_tokens(d), rt) < 0.7 and not d.lower().startswith(r["title"][:30].lower()):
+                if d and sim(norm_tokens(d), rt) < 0.7 and len(norm_tokens(d) & rt) >= 2 and not d.lower().startswith(r["title"][:30].lower()):
                     dek = d if len(d) <= 170 else d[:170].rsplit(" ", 1)[0].rstrip(",;:") + "…"
                     break
         badge = ""
@@ -324,8 +326,23 @@ def main():
                 "img": imgs[0] if imgs else None, "dek": dek, "badge": badge,
                 "flag": "single source" if (c["n"] < 2 and CLAIM.search(r["title"])) else ""}
 
+    GENERIC_CAPS = {"nfl", "nba", "nhl", "mlb", "ncaa", "college", "football", "basketball", "day", "week", "national", "signing", "top", "class", "final", "game", "season", "news", "report", "report:", "update", "live", "sources", "source"}
+
+    def caps(title):
+        ws = re.findall(r"[A-Za-z][A-Za-z'.]+", title)[1:]
+        return {w.lower().strip(".'") for w in ws if w[0].isupper() and len(w) > 3 and w.lower().strip(".'") not in GENERIC_CAPS}
+
+    def coherent(c, i):
+        """The headline's key names must appear in at least half of the cluster, so a broad
+        multi-team story (e.g. National Signing Day) is not fronted by one team's headline."""
+        if c["n"] < 4: return True
+        ks = caps(i["title"])
+        if not ks: return True
+        low = [i2["title"].lower() for i2 in c["items"]]
+        return any(sum(k in t for t in low) >= 0.5 * len(low) for k in ks)
+
     def short_pick(c, maxlen):
-        cand = [i for i in c["items"] if 28 <= len(clean_title(i["title"], 400)) <= maxlen and len(i["title"].split()) >= 4 and not (maxlen <= 62 and re.search(r"\b\d{1,3}-\d{1,3}\b", i["title"])) and not (maxlen <= 62 and GAMERESULT.search(i["title"]) and not NEWSHOOK.search(i["title"]))]
+        cand = [i for i in c["items"] if coherent(c, i) and 28 <= len(clean_title(i["title"], 400)) <= maxlen and len(i["title"].split()) >= 4 and not (maxlen <= 62 and re.search(r"\b\d{1,3}-\d{1,3}\b", i["title"])) and not (maxlen <= 62 and GAMERESULT.search(i["title"]) and not NEWSHOOK.search(i["title"]))]
         return sorted(cand, key=lambda i: (bool(i.get("gn")), -i["w"], len(i["title"])))[0] if cand else None
 
     nh = cfg.get("headline_lines", 2)
