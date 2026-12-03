@@ -321,15 +321,16 @@ def main():
         badge = ""
         if c["n"] >= cfg.get("hot_sources", 25): badge = "Top story"
         elif newest and c["n"] >= 10 and now.timestamp() - newest < 3600: badge = "Developing"
+        if badge and not coherent(c, r): badge = ""
         return {"link": r["link"], "text": clean_title(r["title"], maxlen), "cluster": c["items"], "n": c["n"], "sport": c["sport"],
                 "hot": False, "newest": newest, "niche": niche(c) if c["sport"] == "other" else None,
                 "img": imgs[0] if imgs else None, "dek": dek, "badge": badge,
                 "flag": "single source" if (c["n"] < 2 and CLAIM.search(r["title"])) else ""}
 
-    GENERIC_CAPS = {"nfl", "nba", "nhl", "mlb", "ncaa", "college", "football", "basketball", "day", "week", "national", "signing", "top", "class", "final", "game", "season", "news", "report", "report:", "update", "live", "sources", "source"}
+    GENERIC_CAPS = {"nfl", "nba", "nhl", "mlb", "ncaa", "college", "football", "basketball", "day", "week", "national", "signing", "top", "class", "final", "game", "season", "news", "report", "report:", "update", "live", "sources", "source", "what", "which", "when", "where", "here", "this", "that", "with", "from", "after", "before", "will", "have"}
 
     def caps(title):
-        ws = re.findall(r"[A-Za-z][A-Za-z'.]+", title)[1:]
+        ws = re.findall(r"[A-Za-z][A-Za-z'.]+", title)
         return {w.lower().strip(".'") for w in ws if w[0].isupper() and len(w) > 3 and w.lower().strip(".'") not in GENERIC_CAPS}
 
     def coherent(c, i):
