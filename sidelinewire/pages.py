@@ -133,7 +133,7 @@ def shell(cfg, body, now, stats, js, css, active="home", title=None):
 <style>{css}</style></head><body><div class="wrap">
 <div class="strip"><div><a class="pill" href="scores.html">Scores</a></div><div class="dt"><b>{day}</b></div></div>
 <div id="ticker"></div>
-<header class="mast"><div class="tagline">Everything in sports, from every outlet, in one place</div>
+<header class="mast"><div class="tagline">Every outlet. One row.</div>
 <div class="mrow"><div class="clocks l">{clocks(CLOCKS_L)}</div><h1 class="logo"><a href="./">{site}</a></h1><div class="clocks r">{clocks(CLOCKS_R)}</div></div></header>
 <nav><a{" class=on" if active == "home" else ""} href="./">Home</a>{nav}<a class="end" href="scores.html">All Scores &rarr;</a></nav>
 {body}
@@ -142,6 +142,39 @@ def shell(cfg, body, now, stats, js, css, active="home", title=None):
 {CLOCK_JS}
 {TIME_JS}</script>
 </body></html>"""
+
+
+HOW_CSS = """.how{border-top:2px solid #14130f;margin:18px 0 6px;padding-top:9px}
+.how .hl{display:flex;justify-content:space-between;align-items:baseline;font:600 10px/1 'Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#14130f}
+.how .hl span{font-weight:500;letter-spacing:0;text-transform:none;color:#8d8a78;font-size:11px}
+.how .r{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:7px 0;border-bottom:1px dashed var(--rule,#cfc9a4)}
+.how .r b{font:500 11px/1.5 'Inter',sans-serif;color:#7d7a69}
+.how .r a{font:400 15px/1.3 'Newsreader',serif;color:inherit;text-decoration:none}.how .r a:hover{text-decoration:underline}
+.how summary{cursor:pointer;font:500 11.5px/1 'Inter',sans-serif;color:#14130f;padding:9px 0 2px;text-decoration:underline;list-style:none}
+.how summary::-webkit-details-marker{display:none}
+@media(max-width:560px){.how .r{grid-template-columns:1fr;gap:1px}}"""
+
+_SUFFIX = re.compile(r"\s+(US |UK )?(Sport|Sports|NFL|NBA|MLB|NHL|MLS|College Football|College Basketball|College Hoops|MMA|Soccer|Golf|Tennis|General|Football|Basketball|Baseball|Hockey)$", re.I)
+
+def outlet_name(src):
+    return _SUFFIX.sub("", src).strip() or src
+
+def how_box(lead, show=3, cap=15):
+    """One row per outlet family showing that outlet's own headline for the lead story."""
+    cl = (lead or {}).get("cluster") or []
+    rows, seen_f, seen_t = [], set(), set()
+    for i in sorted(cl, key=lambda i: (-i["w"], -(i["date"].timestamp() if i.get("date") else 0))):
+        f = fam(i["source"]); t = re.sub(r"\W+", " ", i["title"].lower()).strip()
+        if f in seen_f or t in seen_t or not i.get("link"): continue
+        seen_f.add(f); seen_t.add(t); rows.append(i)
+        if len(rows) >= cap: break
+    if len(rows) < 4: return ""
+    def row(i):
+        return f'<div class="r"><b>{E(outlet_name(i["source"]))}</b><a href="{E(i["link"])}" rel="noopener">{E(i["title"].strip())}</a></div>'
+    more = ""
+    if len(rows) > show:
+        more = f'<details><summary>Show all {len(rows)} outlets</summary>{"".join(row(i) for i in rows[show:])}</details>'
+    return f'<style>{HOW_CSS}</style><div class="how"><div class="hl">How each outlet is telling it <span>{len(rows)} of {lead["n"]} outlets</span></div>{"".join(row(i) for i in rows[:show])}{more}</div>'
 
 
 def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=None, beyond=None, css="", js=""):
@@ -163,7 +196,7 @@ def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=N
     def head(it, tagname):
         return f'<div class="tagrow"><span class="tag">{E(tag_of(it))}</span>{badge(it)}</div><{tagname}>{link(it)}</{tagname}>{dek(it)}'
 
-    leadhtml = (head(h0, "h2") + img) if h0 else img
+    leadhtml = ((head(h0, "h2") + img) if h0 else img) + (how_box(h0) if h0 else "")
     thumb = ""
     if h1 and h1.get("img"):
         thumb = f'<div class="thumb"><img src="{E(h1["img"])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>'
@@ -201,7 +234,7 @@ def render_about(cfg, stats, now, css="", js="", nfeeds=0):
     sched = "every hour from 6 AM to 2 AM Central"
     body = f"""<article class="about">
 <h2 class="pagehead">How this works</h2>
-<p class="dek" style="margin-left:0">Pregame Notes is an automated front page. It reads about {nfeeds or stats['total']} sports news feeds, groups headlines about the same story, and ranks them. No one hand-picks stories, and we do not write the headlines. Every headline links to the original outlet.</p>
+<p class="dek" style="margin-left:0">{E(cfg.get('site_name', 'Press Row'))} is an automated front page. It reads about {nfeeds or stats['total']} sports news feeds, groups headlines about the same story, and ranks them. No one hand-picks stories, and we do not write the headlines. Every headline links to the original outlet.</p>
 <h3>Updates</h3>
 <p>The page rebuilds {sched} (it may shift an hour during daylight saving time). The time on each story ("12m ago", or a date once it is over a day old) is the newest publication time among the outlets covering it. The live scoreboard at the top reads ESPN's public scoreboard every minute. That feed is unofficial, so if it is down the page says so and links to ESPN's own scoreboard.</p>
 <h3>Ranking</h3>
