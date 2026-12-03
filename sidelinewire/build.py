@@ -490,6 +490,7 @@ def main():
     flt = {k: (lambda c, k=k: c["sport"] == k) for k in ("nfl", "cfb", "nba", "cbb", "mlb", "nhl", "soccer")}
     for k in ("golf", "tennis", "motor"): flt[k] = (lambda c, k=k: c["sport"] == "other" and niche(c) == k)
     flt["more"] = lambda c: c["sport"] == "other"
+    (out.parent / "scores.html").write_text(pages.render_scores(cfg, stats, now, css))
     (out.parent / "about.html").write_text(pages.render_about(cfg, stats, now, css, js, len(feeds)))
     for k, f in flt.items():
         its = [mk(c) for c in clusters if c["sport"] != "media" and f(c)][:48]
