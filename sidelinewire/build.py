@@ -303,6 +303,22 @@ def main():
         r = rep(c); c["rep"] = r
         c["sport"] = max(set(i["sport"] for i in c["items"]), key=[i["sport"] for i in c["items"]].count)
         c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
+    # A landmark event (lockout, work stoppage) is reported in hundreds of differently worded
+    # headlines, so it splinters into many small clusters and decays out of the lead.
+    # Detect such terms by how many independent outlets use them and lift those clusters.
+    EVENT = re.compile(r"\b(lock(?:s|ed)? ?outs?|work stoppage)\b", re.I)
+    ev_cut = now - timedelta(hours=36)
+    ev_fams = {}
+    for i in items:
+        if i["date"] and i["date"] >= ev_cut:
+            m_ = EVENT.search(i["title"])
+            if m_: ev_fams.setdefault(re.sub(r"\W", "", m_.group(1).lower())[:5], set()).add(pages.fam(i["source"]))
+    hot_ev = {k for k, v in ev_fams.items() if len(v) >= cfg.get("event_min_outlets", 20)}
+    if hot_ev:
+        print("landmark event terms:", {k: len(ev_fams[k]) for k in hot_ev}, file=sys.stderr)
+        for c in clusters:
+            hits = sum(1 for i in c["items"] if EVENT.search(i["title"]) and re.sub(r"\W", "", EVENT.search(i["title"]).group(1).lower())[:5] in hot_ev)
+            if hits and c["n"] >= 2: c["score"] += 200 + 10 * c["n"]
     clusters.sort(key=lambda c: -c["score"])
 
     def mk(c, maxlen=110):
