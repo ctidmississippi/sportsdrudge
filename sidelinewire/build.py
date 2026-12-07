@@ -20,6 +20,8 @@ GAMERESULT = re.compile(r"\b(blanks?|beats?|tops?|edges?|routs?|downs?|stuns?|ho
 NONLATIN = re.compile(r"[\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]")
 VIEWING = re.compile(r"\b(how to watch|where to watch|how to stream|watch live|live ?stream(?:ing)?|tv channel|tv schedule|start time|kickoff time|game preview|odds|predictions?)\b", re.I)
 HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\b", re.I)
+STOCKCOL = re.compile(r"\b(stock (?:market )?report|stock watch|stock up,? stock down|stock risers?|risers? (?:and|&) fallers?|buy,? sell,? hold|grades?:|report card)\b", re.I)
+LEAGUEWIDE = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|mls|college football|cfb|ncaa|big ten|sec|acc|big 12|top 25|league|all 32|every team|power rankings?)\b", re.I)
 NEWSHOOK = re.compile(r"\b(records?|playoffs?|championship|finals?|historic|history|injur\w*|fired|trade[sd]?|signs?|agrees?|suspend\w*|retire\w*|dies|death|scandal|arrest\w*|ruled out|clinch\w*|eliminat\w*|title|super bowl|world series|stanley cup|mvp|bench\w*|release[sd]?|comeback|upset|streak|milestone)\b", re.I)
 MEDIA_OK = re.compile(r"\b(espn|fox sports|fox|nbc|cbs|abc|tnt|amazon|dazn|peacock|paramount|broadcast\w*|rights|ratings|viewership|viewers|network|streaming|tv deal|media deal|sponsor\w*|nil|conference|ncaa|athletic director|commissioner|league|team|teams|owner|franchise|stadium|coach|coaches|players?|athletes?|sports|nfl|nba|mlb|nhl|fifa|ufc|wnba|college sports|anchor|analyst|commentator|announcer|play-by-play|valuation|revenue|tickets?|pricing|sec|big ten|alberts)\b", re.I)
 def media_ok(c):
@@ -333,7 +335,7 @@ def main():
         print("Too few items; refusing to overwrite the page.", file=sys.stderr); sys.exit(2)
 
     before = len(items)
-    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"])]
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
     items = [i for i in base if not offtopic(i["title"])]
     beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]
     print(f"filtered {before - len(items)} promo/betting items", file=sys.stderr)
