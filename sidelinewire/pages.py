@@ -168,7 +168,7 @@ def shell(cfg, body, now, stats, js, css, active="home", title=None, og_img="", 
 <div class="mrow"><div class="clocks l">{clocks(CLOCKS_L)}</div><h1 class="logo"><a href="./">{site}</a></h1><div class="clocks r">{clocks(CLOCKS_R)}</div></div></header>
 <nav><a{" class=on" if active == "home" else ""} href="./">Home</a>{nav}<a class="end" href="scores.html">All Scores &rarr;</a></nav>
 {body}
-<footer>{stamp} · {stats['ok']} of {stats['total']} sources reporting. Headlines link to the original outlets. <a href="about.html">How this works</a> &middot; <a href="https://www.espn.com/scoreboard" rel="noopener">Official scores: ESPN</a></footer>
+<footer>{stamp} · {stats['ok']} of {stats['total']} sources reporting. Every headline belongs to the outlet that wrote it; we only line them up. <a href="about.html">How this works</a> &middot; <a href="edition/index.html">Morning editions</a> &middot; <a href="https://www.espn.com/scoreboard" rel="noopener">Official scores: ESPN</a></footer>
 </div><script>{js}
 {CLOCK_JS}
 {TIME_JS}</script>
@@ -261,7 +261,7 @@ def render_sport(cfg, key, items, stats, now, css="", js=""):
     if items:
         colhtml = "".join(f'<div class="cc">{"".join(item(it, nowts, big=(k < 6)) for k, it in col)}</div>' for col in cols)
     else:
-        colhtml = '<div class="cc"><p class="empty">No fresh stories right now. Check back after the next update.</p></div>'
+        colhtml = '<div class="cc"><p class="empty">Nothing new here yet. The next update lands within the hour.</p></div>'
     body = f'<h2 class="pagehead">{E(name)}</h2>\n<div class="cols">{colhtml}</div>'
     return shell(cfg, body, now, stats, js, css, key, title=name)
 
@@ -377,8 +377,8 @@ SCORES_JS = r"""(function () {
       secs += '<section class="ls"><h3>' + esc(g.label) + '</h3><div class="sg">' + its.map(card).join("") + "</div></section>";
     });
     var msg = "";
-    if (failed === LG.length) msg = '<p class="none">Scores are unavailable right now. <a href="https://www.espn.com/scoreboard" rel="noopener">Try ESPN\'s scoreboard</a>.</p>';
-    else if (!total) msg = '<p class="none">No games scheduled for this day.</p>';
+    if (failed === LG.length) msg = '<p class="none">The scoreboard feed is not answering right now. <a href="https://www.espn.com/scoreboard" rel="noopener">Try ESPN\'s scoreboard</a>.</p>';
+    else if (!total) msg = '<p class="none">Nothing on the slate for this day.</p>';
     root.innerHTML = '<div class="dbar"><button data-d="-1" aria-label="Previous day">&larr;</button><b>' + esc(label) + "</b><button data-d=\"1\" aria-label=\"Next day\">&rarr;</button>" +
       (off ? '<button data-d="0" class="td">Today</button>' : "") + '</div><div class="tabs">' + tabs + "</div>" + msg + secs +
       '<p class="asof">' + (stamp ? "Updated " + esc(stamp) + (off === 0 ? " &middot; refreshes every minute" : "") + " &middot; " : "") + 'Scores from ESPN\'s public feed (unofficial); tap a game for ESPN\'s full box score.</p>';
@@ -418,7 +418,7 @@ SCORES_JS = r"""(function () {
     if (b.hasAttribute("data-d")) { var v = +b.getAttribute("data-d"); off = v === 0 ? 0 : off + v; data = []; root.querySelector(".dbar b").textContent = "Loading…"; load(); }
     else if (b.hasAttribute("data-l")) { pick = b.getAttribute("data-l"); draw(); }
   });
-  root.innerHTML = '<p class="none">Loading scores…</p>';
+  root.innerHTML = '<p class="none">Pulling the scoreboard…</p>';
   load();
   setInterval(function () { if (off === 0 && !document.hidden) load(); }, 60000);
 })();
