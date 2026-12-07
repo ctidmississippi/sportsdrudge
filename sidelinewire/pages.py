@@ -248,7 +248,7 @@ def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=N
 {beyondhtml}
 <div class="cols">{colhtml}</div>"""
     og_i = (h0.get("img") or "") if h0 else ""
-    og_d = ("Top story: " + h0["title"] if h0 and h0.get("title") else "")
+    og_d = ("Top story: " + h0["text"] if h0 and h0.get("text") else "")
     return shell(cfg, body, now, stats, js, css, "home", og_img=og_i, og_desc=og_d)
 
 
