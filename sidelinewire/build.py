@@ -497,6 +497,56 @@ def main():
     for k, f in flt.items():
         its = [mk(c) for c in clusters if c["sport"] != "media" and f(c)][:48]
         (out.parent / f"{k}.html").write_text(pages.render_sport(cfg, k, its, stats, now, css, js))
+    # ---- history carried forward from the live site: morning editions + lead log ----
+    try:
+        import urllib.request
+        from datetime import timezone as _tz, timedelta as _td
+        base_url = cfg.get("site_url", "").rstrip("/")
+
+        def _get(rel):
+            with urllib.request.urlopen(f"{base_url}/{rel}?{int(now.timestamp())}", timeout=20) as r:
+                return r.read().decode("utf-8")
+
+        def _based(html):
+            return html.replace("<head>", '<head><base href="../">', 1)
+
+        local = now.astimezone(_tz(_td(hours=cfg.get("utc_offset", -6))))
+        today = local.strftime("%Y-%m-%d")
+        ed_dir = out.parent / "edition"; ed_dir.mkdir(exist_ok=True)
+        try: eds = json.loads(_get("edition/editions.json"))
+        except Exception: eds = []
+        kept = []
+        for e in eds[:30]:
+            try:
+                (ed_dir / f"{e['date']}.html").write_text(_get(f"edition/{e['date']}.html"))
+                kept.append(e)
+            except Exception:
+                pass
+        if local.hour in (6, 7) and not any(e["date"] == today for e in kept) and top:
+            bar = ('<style>#ticker{display:none!important}.edbar{background:#14130f;color:#f7f4dc;font:500 12px/1.4 Inter,sans-serif;padding:8px 12px;margin:10px 0 0;text-align:center}'
+                   '.edbar a{text-decoration:underline}</style><div class="edbar">Morning Edition &middot; ' + local.strftime("%A, %B %-d, %Y") +
+                   ' &middot; the front page as of 6 AM CT &middot; <a href="edition/index.html">All editions</a> &middot; <a href="./">Live front page</a></div>')
+            snap = _based(page).replace('<div class="wrap">', '<div class="wrap">' + bar, 1)
+            (ed_dir / f"{today}.html").write_text(snap)
+            kept.insert(0, {"date": today, "lead": lead.get("text", "")})
+        kept.sort(key=lambda e: e["date"], reverse=True)
+        (ed_dir / "editions.json").write_text(json.dumps(kept))
+        rows = "".join(f'<li style="margin:0 0 14px"><a href="edition/{e["date"]}.html" style="font:600 18px/1.3 Newsreader,serif">{datetime.strptime(e["date"], "%Y-%m-%d").strftime("%A, %B %-d, %Y")}</a>'
+                       f'<small>{pages.E(e.get("lead", ""))}</small></li>' for e in kept)
+        body = ('<h2 class="pagehead">Morning Editions</h2><p class="dek" style="margin-left:0">The front page as it stood at 6 AM Central, saved each day.</p>'
+                + (f'<ol style="list-style:none;padding:0;max-width:720px">{rows}</ol>' if rows else '<p class="empty">The first edition will appear after the next 6 AM update.</p>'))
+        (ed_dir / "index.html").write_text(_based(pages.shell(cfg, body, now, stats, "", css, "home", title="Morning Editions")))
+        # lead log, used by the weekly lead check
+        try: log = json.loads(_get("leads.json"))
+        except Exception: log = []
+        log = [x for x in log if x.get("t", 0) > now.timestamp() - 14 * 86400]
+        cur = {"t": int(now.timestamp()), "at": local.strftime("%a %b %-d %-I:%M %p CT"), "text": lead.get("text", ""), "link": lead.get("link", ""),
+               "outlets": lead.get("n", 0), "also": [x.get("text", "") for x in top[1:3]]}
+        if cur["text"] and (not log or log[-1].get("text") != cur["text"]):
+            log.append(cur)
+        (out.parent / "leads.json").write_text(json.dumps(log))
+    except Exception as ex:
+        print(f"history step skipped: {ex}", file=sys.stderr)
     print(f"wrote {out} ({len(page)//1024} KB)", file=sys.stderr)
 
 if __name__ == "__main__":
