@@ -112,7 +112,34 @@ def clocks(lst):
                    f'<span>{n}</span><span class="tm"></span></div>' for n, _ in lst)
 
 
-def shell(cfg, body, now, stats, js, css, active="home", title=None):
+MOBILE_CSS = """@media(max-width:600px){
+ html{-webkit-text-size-adjust:100%}
+ .wrap{padding:0 14px}
+ .strip{padding:10px 0 8px}
+ .mast{padding:8px 0 10px}.tagline{font-size:12px;margin-bottom:6px}
+ .logo{font-size:34px}
+ .clocks{display:none!important}
+ nav{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;gap:16px;padding:12px 2px;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+ nav::-webkit-scrollbar{display:none}
+ nav a.end{margin-left:0}
+ .leadc{order:-1}
+ .grid>section{padding:16px 0!important}
+ h2.glance{font-size:24px}
+ .leadc h2{font-size:28px;margin:0 0 12px}
+ .dek{margin:0 0 14px;font-size:16px}
+ .side h3{font-size:22px}
+ .item{padding:11px 0}.item a{font-size:17px}.item.big a{font-size:19px}
+ .pagehead{font-size:28px}
+ .beyond{gap:12px}.cols{margin-top:0}
+ footer{padding:16px 0 32px}
+ #scores .sg{grid-template-columns:1fr 1fr}
+ #scores .dbar{flex-wrap:wrap;gap:8px}#scores .dbar b{font-size:17px;flex:1 1 100%;order:-1}
+ #scores .tabs{flex-wrap:nowrap;overflow-x:auto}#scores .tabs button{white-space:nowrap}
+ #scores button{padding:8px 10px}
+}"""
+
+
+def shell(cfg, body, now, stats, js, css, active="home", title=None, og_img="", og_desc=""):
     site = E(cfg["site_name"])
     desc = E(cfg.get("site_description", ""))
     surl = E(cfg.get("site_url", ""))
@@ -121,16 +148,20 @@ def shell(cfg, body, now, stats, js, css, active="home", title=None):
     day = local.strftime("%A, %B %-d, %Y")
     nav = "".join(f'<a{" class=on" if k == active else ""} href="{k}.html">{E(n)}</a>' for n, k in NAV)
     ttl = f"{E(title)} · {site}" if title else site
+    odesc = E(og_desc) if og_desc else desc
+    ogi = og_img if og_img.startswith("http") else ""
+    imgm = f'<meta property="og:image" content="{E(ogi)}"><meta name="twitter:image" content="{E(ogi)}">' if ogi else ""
+    card = "summary_large_image" if ogi else "summary"
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{ttl}</title>
 <meta name="description" content="{desc}">
-<meta property="og:type" content="website"><meta property="og:title" content="{ttl}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{surl}">
-<meta name="twitter:card" content="summary"><meta name="twitter:title" content="{ttl}"><meta name="twitter:description" content="{desc}">
+<meta property="og:type" content="website"><meta property="og:title" content="{ttl}"><meta property="og:description" content="{odesc}"><meta property="og:url" content="{surl}">{imgm}
+<meta name="twitter:card" content="{card}"><meta name="twitter:title" content="{ttl}"><meta name="twitter:description" content="{odesc}">
 <meta name="theme-color" content="#f7f4dc">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2314130f'/%3E%3Ctext x='32' y='47' font-size='42' font-weight='bold' text-anchor='middle' fill='%23f7f4dc' font-family='Georgia'%3EP%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
-<style>{css}</style></head><body><div class="wrap">
+<style>{css}{MOBILE_CSS}</style></head><body><div class="wrap">
 <div class="strip"><div><a class="pill" href="scores.html">Scores</a></div><div class="dt"><b>{day}</b></div></div>
 <div id="ticker"></div>
 <header class="mast"><div class="tagline">Every outlet. One row.</div>
@@ -216,7 +247,9 @@ def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=N
 </main>
 {beyondhtml}
 <div class="cols">{colhtml}</div>"""
-    return shell(cfg, body, now, stats, js, css, "home")
+    og_i = (h0.get("img") or "") if h0 else ""
+    og_d = ("Top story: " + h0["title"] if h0 and h0.get("title") else "")
+    return shell(cfg, body, now, stats, js, css, "home", og_img=og_i, og_desc=og_d)
 
 
 def render_sport(cfg, key, items, stats, now, css="", js=""):
@@ -262,6 +295,7 @@ SCORES_JS = r"""(function () {
     ["football/college-football", "College Football", "groups=80&limit=400"],
     ["basketball/mens-college-basketball", "Men's College Hoops", "groups=50&limit=400"],
     ["basketball/womens-college-basketball", "Women's College Hoops", "groups=50&limit=400"],
+    ["golf/pga", "PGA Tour", null, "g"], ["tennis/atp", "ATP Tennis", null, "t"], ["tennis/wta", "WTA Tennis", null, "t"],
     ["baseball/mlb", "MLB"], ["soccer/eng.1", "Premier League"], ["soccer/esp.1", "La Liga"],
     ["soccer/ger.1", "Bundesliga"], ["soccer/ita.1", "Serie A"], ["soccer/fra.1", "Ligue 1"],
     ["soccer/uefa.champions", "Champions League"], ["soccer/usa.1", "MLS"]
@@ -286,12 +320,41 @@ SCORES_JS = r"""(function () {
     return {st: t.state || "pre", detail: t.shortDetail || "", date: when, a: side(a), h: side(h), link: link,
             time: isNaN(when) ? (t.shortDetail || "") : when.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})};
   }
+  function tennis(m, evn, ds) {
+    var cs = m.competitors || [];
+    if (cs.length < 2) return null;
+    var d = new Date(m.date);
+    if (isNaN(d) || ymd(d) !== ds) return null;
+    var t = (m.status && m.status.type) || {};
+    function side(x) {
+      var a = x.athlete || {};
+      return {n: a.shortName || a.displayName || "?", s: (x.linescores || []).map(function (l) { return l.value; }).join(" "), r: "", w: !!x.winner};
+    }
+    return {st: t.state || "pre", detail: t.shortDetail || "", date: d, a: side(cs[0]), h: side(cs[1]), link: "", ev: evn,
+            time: d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})};
+  }
+  function golf(ev) {
+    var c = (ev.competitions && ev.competitions[0]) || {};
+    var all = (c.competitors || []).slice().sort(function (a, b) { return (a.order || 999) - (b.order || 999); });
+    var rows = all.slice(0, 10).map(function (x, i) {
+      var a = x.athlete || {}, same = all.filter(function (y) { return y.score === x.score; }).length > 1;
+      var first = 0; while (first < all.length && all[first].score !== x.score) first++;
+      return {p: (same ? "T" : "") + (first + 1), n: a.shortName || a.displayName || "?", s: x.score == null ? "" : x.score};
+    });
+    var link = ""; (ev.links || []).forEach(function (l) { if (!link && l.href) link = l.href; });
+    return {name: ev.shortName || ev.name || "PGA Tour", detail: (ev.status && ev.status.type && ev.status.type.detail) || "", rows: rows, link: link};
+  }
+  function golfHtml(g) {
+    var rows = g.rows.map(function (r) { return "<div><span>" + esc(r.p) + "</span><span>" + esc(r.n) + "</span><b>" + esc(r.s) + "</b></div>"; }).join("");
+    return '<section class="ls"><h3>PGA Tour &middot; ' + esc(g.name) + ' <span class="lv">LIVE</span></h3><div class="gl">' + rows + "</div>" +
+      '<p class="gd">' + esc(g.detail) + (g.link ? ' &middot; <a href="' + esc(g.link) + '" rel="noopener">Full leaderboard</a>' : "") + "</p></section>";
+  }
   function card(g) {
     var status = g.st === "in" ? '<span class="lv">LIVE</span> ' + esc(g.detail) : g.st === "post" ? esc(g.detail || "Final") : esc(g.time);
     function line(s) {
       return '<div class="tl' + (s.w ? " w" : "") + '"><span>' + esc(s.n) + (s.r ? ' <i>' + esc(s.r) + "</i>" : "") + "</span><b>" + (g.st === "pre" ? "" : esc(s.s)) + "</b></div>";
     }
-    var inner = '<div class="gs ' + g.st + '">' + status + "</div>" + line(g.a) + line(g.h);
+    var inner = '<div class="gs ' + g.st + '">' + status + (g.ev ? " &middot; " + esc(g.ev) : "") + "</div>" + line(g.a) + line(g.h);
     return g.link ? '<a class="sc" href="' + esc(g.link) + '" rel="noopener">' + inner + "</a>" : '<div class="sc">' + inner + "</div>";
   }
   function draw() {
@@ -299,6 +362,12 @@ SCORES_JS = r"""(function () {
     var tabs = '<button data-l="all" class="' + (pick === "all" ? "on" : "") + '">All</button>';
     var secs = "", total = 0;
     data.forEach(function (g, i) {
+      if (g.golf) {
+        total += 1;
+        tabs += '<button data-l="' + i + '" class="' + (pick === String(i) ? "on" : "") + '">' + esc(g.label) + " <em>live</em></button>";
+        if (pick === "all" || pick === String(i)) secs += golfHtml(g.golf);
+        return;
+      }
       if (!g.items.length) return;
       total += g.items.length;
       tabs += '<button data-l="' + i + '" class="' + (pick === String(i) ? "on" : "") + '">' + esc(g.label) + " <em>" + g.items.length + "</em></button>";
@@ -319,6 +388,21 @@ SCORES_JS = r"""(function () {
     Promise.all(LG.map(function (l) {
       var url = BASE + l[0] + "/scoreboard?dates=" + ymd(day()) + (l[2] ? "&" + l[2] : "");
       return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+        var ds = ymd(day());
+        if (l[3] === "g") {
+          var ge = (j.events || []).filter(function (e) { return e.status && e.status.type && e.status.type.state === "in"; })[0];
+          return ge && off === 0 ? {label: l[1], golf: golf(ge), items: [0]} : {label: l[1], items: []};
+        }
+        if (l[3] === "t") {
+          var out = [];
+          (j.events || []).forEach(function (e) {
+            (e.groupings || []).forEach(function (gr) {
+              if (!/singles/i.test((gr.grouping && gr.grouping.displayName) || "")) return;
+              (gr.competitions || []).forEach(function (m) { var g = tennis(m, e.shortName || e.name, ds); if (g) out.push(g); });
+            });
+          });
+          return {label: l[1], items: out};
+        }
         return {label: l[1], items: (j.events || []).map(game).filter(Boolean)};
       }).catch(function () { failed++; return {label: l[1], items: []}; });
     })).then(function (g) {
@@ -358,7 +442,10 @@ SCORES_CSS = r"""#ticker{display:none!important}
 #scores .tl i{font-style:normal;color:#8d8a78;font-size:10px;margin-left:3px}
 #scores .tl.w{font-weight:600}#scores .tl b{font-weight:600}
 #scores .none{color:#7d7a69;font:15px/1.5 'Inter',sans-serif;margin:24px 0}
-#scores .asof{color:#8d8a78;font:11px/1.5 'Inter',sans-serif;margin:22px 0 4px}"""
+#scores .asof{color:#8d8a78;font:11px/1.5 'Inter',sans-serif;margin:22px 0 4px}
+#scores .gl{border:1px solid var(--rule);background:#fff9;border-radius:3px;padding:4px 8px;max-width:340px;font:500 12px/1.5 'Inter',sans-serif}
+#scores .gl div{display:flex;gap:8px}#scores .gl div span:first-child{width:26px;color:#8d8a78}#scores .gl div span:nth-child(2){flex:1}
+#scores .gd{font:11px/1.4 'Inter',sans-serif;color:#8d8a78;margin:4px 0 0}#scores .gd a{color:inherit}"""
 
 def render_scores(cfg, stats, now, css=""):
     body = '<style>' + SCORES_CSS + '</style><article class="about"><h2 class="pagehead">Scores</h2><div id="scores"></div></article>'
