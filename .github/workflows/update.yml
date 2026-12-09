@@ -1,8 +1,9 @@
-name: Update front page
+name: Redirect old address
 
+# The Big Board now builds and publishes from the nicksstuff repo at
+# https://nicholasncarr.com/bigboard/ . This workflow only keeps the old
+# address forwarding there.
 on:
-  schedule:
-    - cron: "7 0-8,12-23 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -19,33 +20,25 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: sidelinewire
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Build page
+      - name: Write redirect pages
         run: |
-          if [ "${{ github.event_name }}" = "push" ] && curl -fsS --max-time 30 -o items.json https://ctidmississippi.github.io/sportsdrudge/items.json; then
-            echo "Reusing last fetch (code-only push)"
-            python build.py --reuse items.json || python build.py
-          else
-            python build.py
-          fi
-      - name: Publish feed report
-        if: always()
-        run: cp feed_report.json public/feed_report.json || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: feed-report
-          path: sidelinewire/feed_report.json
+          mkdir public
+          cat > public/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><title>The Big Board has moved</title>
+          <meta http-equiv="refresh" content="0; url=https://nicholasncarr.com/bigboard/">
+          <link rel="canonical" href="https://nicholasncarr.com/bigboard/">
+          <script>location.replace("https://nicholasncarr.com/bigboard"+location.pathname.replace(/^\/sportsdrudge/,"")+location.search+location.hash)</script>
+          <p>The Big Board has moved to <a href="https://nicholasncarr.com/bigboard/">nicholasncarr.com/bigboard</a>.</p>
+          HTML
+          cat > public/404.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><title>The Big Board has moved</title>
+          <script>location.replace("https://nicholasncarr.com/bigboard"+location.pathname.replace(/^\/sportsdrudge/,"")+location.search+location.hash)</script>
+          <p>The Big Board has moved to <a href="https://nicholasncarr.com/bigboard/">nicholasncarr.com/bigboard</a>.</p>
+          HTML
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: sidelinewire/public
+          path: public
 
   deploy:
     needs: build
