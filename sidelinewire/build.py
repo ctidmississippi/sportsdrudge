@@ -26,8 +26,9 @@ LEAGUEWIDE = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|mls|college football|cfb|ncaa|
 NEWSHOOK = re.compile(r"\b(records?|playoffs?|championship|finals?|historic|history|injur\w*|fired|trade[sd]?|signs?|agrees?|suspend\w*|retire\w*|dies|death|scandal|arrest\w*|ruled out|clinch\w*|eliminat\w*|title|super bowl|world series|stanley cup|mvp|bench\w*|release[sd]?|comeback|upset|streak|milestone)\b", re.I)
 MEDIA_OK = re.compile(r"\b(espn|fox sports|fox|nbc|cbs|abc|tnt|amazon|dazn|peacock|paramount|broadcast\w*|rights|ratings|viewership|viewers|network|streaming|tv deal|media deal|sponsor\w*|nil|conference|ncaa|athletic director|commissioner|league|team|teams|owner|franchise|stadium|coach|coaches|players?|athletes?|sports|nfl|nba|mlb|nhl|fifa|ufc|wnba|college sports|anchor|analyst|commentator|announcer|play-by-play|valuation|revenue|tickets?|pricing|sec|big ten|alberts)\b", re.I)
 BIZ_OK = re.compile(r"\b(deals?|rights|sales?|sells?|sold|buys?|bought|acquir\w*|acquisition|valuations?|revenues?|profits?|profitable|sponsor\w*|stadiums?|arenas?|ticket\w*|lawsuits?|sues?|sued|antitrust|collective bargaining|cba|lockout|strike|union|labou?r|salary cap|luxury tax|revenue sharing|nil|house settlement|broadcast\w*|ratings|viewership|streaming|network|ipo|invest\w*|private equity|owners?|ownership|franchise|expansion|relocat\w*|betting|sportsbooks?|prediction markets?|kalshi|polymarket|commissioner|realignment|merger|bankruptcy|budget|funding|tax|brands?|advertis\w*|marketing|merch\w*|licens\w*|partnership|ceo|exec|executives?|financ\w*|bonds?|pricing|fees?)\b", re.I)
+OPINION = re.compile(r"defector|deadspin", re.I)
 def media_ok(c):
-    return any(BIZ_OK.search(i["title"]) for i in c["items"][:5])
+    return any(BIZ_OK.search(i["title"]) and not OPINION.search(i["source"]) for i in c["items"][:5])
 def offtopic(title):
     """Politics/business headline with no sport keyword anywhere in it."""
     t = title.lower()
