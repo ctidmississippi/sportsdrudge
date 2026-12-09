@@ -498,6 +498,10 @@ def main():
     for k, f in flt.items():
         its = [mk(c) for c in clusters if c["sport"] != "media" and f(c)][:48]
         (out.parent / f"{k}.html").write_text(pages.render_sport(cfg, k, its, stats, now, css, js))
+    cal = ROOT / "calendar"
+    if cal.is_dir():
+        import shutil
+        shutil.copytree(cal, out.parent / "calendar", dirs_exist_ok=True)
     # ---- history carried forward from the live site: morning editions + lead log ----
     try:
         import urllib.request
