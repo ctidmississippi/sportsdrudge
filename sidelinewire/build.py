@@ -353,6 +353,7 @@ def main():
     # headlines, so it splinters into many small clusters and decays out of the lead.
     # Detect such terms by how many independent outlets use them and lift those clusters.
     EVENT = re.compile(r"\b(lock(?:s|ed)? ?outs?|work stoppage)\b", re.I)
+    EVENT_WIDE = re.compile(r"\b(mlb|mlbpa|league|owners?|players association|union|commissioner|manfred|cba|collective bargaining|labor|negotiat\w*|talks|bargaining)\b", re.I)
     ev_cut = now - timedelta(hours=36)
     ev_fams = {}
     for i in items:
@@ -364,7 +365,7 @@ def main():
         print("landmark event terms:", {k: len(ev_fams[k]) for k in hot_ev}, file=sys.stderr)
         for c in clusters:
             hits = sum(1 for i in c["items"] if EVENT.search(i["title"]) and re.sub(r"\W", "", EVENT.search(i["title"]).group(1).lower())[:5] in hot_ev)
-            if hits and c["n"] >= 2: c["score"] += 200 + 10 * c["n"]; c["evt"] = True
+            if hits and c["n"] >= 2 and (c["n"] >= 5 or any(EVENT_WIDE.search(i["title"]) for i in c["items"])): c["score"] += 200 + 10 * c["n"]; c["evt"] = True
     clusters.sort(key=lambda c: -c["score"])
 
     def mk(c, maxlen=110):
