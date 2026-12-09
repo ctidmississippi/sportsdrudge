@@ -159,12 +159,12 @@ def shell(cfg, body, now, stats, js, css, active="home", title=None, og_img="", 
 <meta property="og:type" content="website"><meta property="og:title" content="{ttl}"><meta property="og:description" content="{odesc}"><meta property="og:url" content="{surl}">{imgm}
 <meta name="twitter:card" content="{card}"><meta name="twitter:title" content="{ttl}"><meta name="twitter:description" content="{odesc}">
 <meta name="theme-color" content="#f7f4dc">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2314130f'/%3E%3Ctext x='32' y='47' font-size='42' font-weight='bold' text-anchor='middle' fill='%23f7f4dc' font-family='Georgia'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2314130f'/%3E%3Ctext x='32' y='47' font-size='42' font-weight='bold' text-anchor='middle' fill='%23f7f4dc' font-family='Georgia'%3EB%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
 <style>{css}{MOBILE_CSS}</style></head><body><div class="wrap">
 <div class="strip"><div><a class="pill" href="scores.html">Scores</a></div><div class="dt"><b>{day}</b></div></div>
 <div id="ticker"></div>
-<header class="mast"><div class="tagline">Every outlet. One row.</div>
+<header class="mast"><div class="tagline">Every outlet. One look.<span style="display:block;font-size:11px;margin-top:5px">Ranked by how many outlets cover each story.</span></div>
 <div class="mrow"><div class="clocks l">{clocks(CLOCKS_L)}</div><h1 class="logo"><a href="./">{site}</a></h1><div class="clocks r">{clocks(CLOCKS_R)}</div></div></header>
 <nav><a{" class=on" if active == "home" else ""} href="./">Home</a>{nav}<a class="end" href="scores.html">All Scores &rarr;</a></nav>
 {body}
@@ -208,7 +208,7 @@ def how_box(lead, show=3, cap=15):
     more = ""
     if len(rows) > show:
         more = f'<details><summary>Show all {len(rows)} outlets</summary>{"".join(row(i) for i in rows[show:])}</details>'
-    return f'<style>{HOW_CSS}</style><div class="how"><div class="hl">How each outlet is telling it <span>{len(rows)} of {lead["n"]} outlets</span></div>{"".join(row(i) for i in rows[:show])}{more}</div>'
+    return f'<style>{HOW_CSS}</style><div class="how"><div class="hl">The Row: how each outlet is telling it <span>{len(rows)} of {lead["n"]} outlets</span></div>{"".join(row(i) for i in rows[:show])}{more}</div>'
 
 
 def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=None, beyond=None, css="", js=""):
@@ -270,7 +270,7 @@ def render_about(cfg, stats, now, css="", js="", nfeeds=0):
     sched = "every hour from 6 AM to 2 AM Central"
     body = f"""<article class="about">
 <h2 class="pagehead">How this works</h2>
-<p class="dek" style="margin-left:0">{E(cfg.get('site_name', 'Press Row'))} is an automated front page. It reads about {nfeeds or stats['total']} sports news feeds, groups headlines about the same story, and ranks them. No one hand-picks stories, and we do not write the headlines. Every headline links to the original outlet.</p>
+<p class="dek" style="margin-left:0">{E(cfg.get('site_name', 'The Big Board'))} is an automated front page. It reads about {nfeeds or stats['total']} sports news feeds, groups headlines about the same story, and ranks them. No one hand-picks stories, and we do not write the headlines. Every headline links to the original outlet.</p>
 <h3>Updates</h3>
 <p>The page rebuilds {sched} (it may shift an hour during daylight saving time). The time on each story ("12m ago", or a date once it is over a day old) is the newest publication time among the outlets covering it. The live scoreboard at the top reads ESPN's public scoreboard every minute. That feed is unofficial, so if it is down the page says so and links to ESPN's own scoreboard.</p>
 <h3>Ranking</h3>
