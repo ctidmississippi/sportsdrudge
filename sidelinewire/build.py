@@ -509,8 +509,18 @@ def main():
         base_url = cfg.get("site_url", "").rstrip("/")
 
         def _get(rel):
-            with urllib.request.urlopen(f"{base_url}/{rel}?{int(now.timestamp())}", timeout=20) as r:
-                return r.read().decode("utf-8")
+            # Try the site's own address first; fall back to HISTORY_FALLBACK (the old address)
+            # so history survives a move.
+            last = None
+            for b in (base_url, os.environ.get("HISTORY_FALLBACK", "").rstrip("/")):
+                if not b:
+                    continue
+                try:
+                    with urllib.request.urlopen(f"{b}/{rel}?{int(now.timestamp())}", timeout=20) as r:
+                        return r.read().decode("utf-8")
+                except Exception as e:
+                    last = e
+            raise last or RuntimeError("no history source")
 
         def _based(html):
             return html.replace("<head>", '<head><base href="../">', 1)
