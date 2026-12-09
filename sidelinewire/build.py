@@ -498,6 +498,8 @@ def main():
     for k, f in flt.items():
         its = [mk(c) for c in clusters if c["sport"] != "media" and f(c)][:48]
         (out.parent / f"{k}.html").write_text(pages.render_sport(cfg, k, its, stats, now, css, js))
+    bz = [mk(c) for c in clusters if c["sport"] == "media" and media_ok(c)][:48]
+    (out.parent / "business.html").write_text(pages.render_sport(cfg, "business", bz, stats, now, css, js))
     cal = ROOT / "calendar"
     if cal.is_dir():
         import shutil
