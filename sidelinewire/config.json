@@ -1,6 +1,6 @@
 {
  "site_name": "The Big Board",
- "lead_image": "assets/lead.jpg",
+ "lead_image": "",
  "utc_offset": -6,
  "max_age_hours": 40,
  "half_life_hours": 14,
