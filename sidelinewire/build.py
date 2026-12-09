@@ -365,7 +365,7 @@ def main():
         print("landmark event terms:", {k: len(ev_fams[k]) for k in hot_ev}, file=sys.stderr)
         for c in clusters:
             hits = sum(1 for i in c["items"] if EVENT.search(i["title"]) and re.sub(r"\W", "", EVENT.search(i["title"]).group(1).lower())[:5] in hot_ev)
-            if hits and c["n"] >= 2 and (c["n"] >= 5 or any(EVENT_WIDE.search(i["title"]) for i in c["items"])): c["score"] += 200 + 10 * c["n"]; c["evt"] = True
+            if hits and c["n"] >= 4 and (c["n"] >= 8 or any(EVENT_WIDE.search(i["title"]) for i in c["items"])): c["score"] += 200 + 10 * c["n"]; c["evt"] = True
     clusters.sort(key=lambda c: -c["score"])
 
     def mk(c, maxlen=110):
