@@ -1,5 +1,5 @@
 {
- "site_name": "Press Row",
+ "site_name": "The Big Board",
  "lead_image": "assets/lead.jpg",
  "utc_offset": -6,
  "max_age_hours": 40,
@@ -31,7 +31,7 @@
  "lead_min_weight": 1,
  "gn_delay": 2,
  "media_items": 8,
- "site_description": "Every outlet. One row. The day's biggest sports headlines from nearly 300 outlets, ranked and refreshed hourly.",
+ "site_description": "Every outlet. One look. The day's biggest sports headlines from nearly 300 outlets, ranked by how many cover them and refreshed hourly.",
  "site_url": "https://ctidmississippi.github.io/sportsdrudge/",
  "gn_lanes": 2
 }
