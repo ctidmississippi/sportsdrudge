@@ -235,7 +235,7 @@ def pick_lead_image(cfg, lead):
     if cfg.get("lead_image") and lp.is_file():
         mime = "image/png" if lp.suffix.lower() == ".png" else "image/jpeg"
         return f"data:{mime};base64," + base64.b64encode(lp.read_bytes()).decode()
-    return art.data_uri(lead.get("sport", ""), text)
+    return ""  # no matching photo: run the lead as text only
 
 
 def img_width(url):
