@@ -23,12 +23,12 @@ def fam(source):
     return s
 
 SPORT_LABEL = {"nfl": "NFL", "cfb": "College Football", "nba": "NBA", "cbb": "College Hoops", "nhl": "NHL",
-               "mlb": "MLB", "soccer": "Soccer", "other": "Other Sports", "media": "Sports Media"}
+               "mlb": "MLB", "soccer": "Soccer", "other": "Other Sports", "media": "Sports Business"}
 NICHE_LABEL = {"track": "Track & Field", "swim": "Swimming", "gym": "Gymnastics", "cycling": "Cycling", "rugby": "Rugby",
                "cricket": "Cricket", "mma": "MMA & Boxing", "olympics": "Olympics", "volleyball": "Volleyball",
                "motor": "Motorsports", "tennis": "Tennis", "golf": "Golf", "winter": "Winter Sports", "college": "College Sports"}
 NAV = [("NFL", "nfl"), ("College Football", "cfb"), ("NBA", "nba"), ("College Hoops", "cbb"), ("MLB", "mlb"),
-       ("NHL", "nhl"), ("Soccer", "soccer"), ("Golf", "golf"), ("Tennis", "tennis"), ("Motorsports", "motor"), ("More", "more")]
+       ("NHL", "nhl"), ("Soccer", "soccer"), ("Golf", "golf"), ("Tennis", "tennis"), ("Motorsports", "motor"), ("Business", "business"), ("More", "more")]
 PAGE_TITLES = {k: n for n, k in NAV}
 CLOCKS_L = [("LA", "America/Los_Angeles"), ("CHI", "America/Chicago"), ("NYC", "America/New_York"), ("LON", "Europe/London")]
 CLOCKS_R = [("PAR", "Europe/Paris"), ("MOW", "Europe/Moscow"), ("TYO", "Asia/Tokyo"), ("MEL", "Australia/Melbourne")]
@@ -235,7 +235,7 @@ def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=N
     if h1 and h1.get("img"):
         thumb = f'<div class="thumb"><img src="{E(h1["img"])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>'
     sidehtml = (head(h1, "h3") + thumb) if h1 else ""
-    mediahtml = ('<div class="sub"><span class="tag">Sports Media</span>' + "".join(f'<h4>{link(i)}</h4><small>{meta(i, nowts)}</small>' for i in (media or [])[:4]) + "</div>") if media else ""
+    mediahtml = ('<div class="sub"><span class="tag">Sports Business</span>' + "".join(f'<h4>{link(i)}</h4><small>{meta(i, nowts)}</small>' for i in (media or [])[:6]) + "</div>") if media else ""
     beyondhtml = ""
     if beyond:
         beyondhtml = '<div class="beyond"><span class="tag">Beyond the Game</span>' + "".join(f'<div class="bi">{link(i)}<small>{meta(i, nowts)}</small></div>' for i in beyond[:2]) + "</div>"
