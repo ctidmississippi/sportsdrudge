@@ -222,7 +222,7 @@ def cluster(items, thresh):
     return clusters
 
 COACHMOVE = re.compile(r"\b(?:(?:hires?|hired|fires?|fired|names?|named|parts? ways with|agrees? to|lands?|poaches|poached|replaces?|leaves?|leaving|resigns?|steps? down|taking|takes|to become|expected to (?:be )?(?:hire|name|take)).{0,45}\b(?:head )?(?:coach|manager)\b|(?:head )?(?:coach|manager)\b.{0,45}\b(?:hired|fired|named|leaving|leaves|resigns|steps down|takes? (?:over|the)|taking the|in talks|to leave|expected to)\b|\b(?:acknowledges?|confirms?|denies|in) .{0,25}\btalks\b|coaching (?:search|change|vacancy|carousel)|\bnew head coach\b)", re.I)
-ANCHOR = {"espn": 1.15, "ap": 1.10}
+ANCHOR = {"espn": 1.15, "cbs": 1.10, "ap": 1.10}
 
 def score(c, now, half_life_h):
     srcs = {pages.fam(i["source"]) for i in c["items"]}
