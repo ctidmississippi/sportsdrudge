@@ -451,25 +451,34 @@ def main():
     for c in clusters:
         c["inc"] = any(sim(norm_tokens(c["rep"]["title"]), p_) >= 0.5 or any(sim(norm_tokens(i["title"]), p_) >= 0.6 for i in c["items"]) for p_ in prev_tok)
     top_clusters = []
+    CAPSTOP = {"The", "A", "An", "In", "On", "At", "To", "For", "Of", "And", "As", "After", "Before", "With", "How", "Why", "What", "Week", "NFL", "NBA", "NHL", "MLB", "NCAA", "Report", "Source", "Sources", "Is", "Are", "Will", "Its", "His", "Her"}
+    def caps_of(c):
+        ws = set()
+        for i in c["items"][:6]:
+            ws |= {w.strip("'’s.,:;!?\"()") for w in re.findall(r"\b[A-Z][a-zA-Z'’\.]+(?:\s[A-Z][a-zA-Z'’\.]+)*", i["title"]) for w in w.split()} - CAPSTOP
+        return {w for w in ws if len(w) > 2}
+    for c in clusters: c["_caps"] = caps_of(c)
 
     def choose(strict):
         top, topleft, used = [], [], set()
         top_clusters.clear()
+        chosen_caps = []
         ANN = re.compile(r"lock(?:s|ed)? (?:out|its|the|players)|lockout (?:begins|is on|starts)", re.I)
         def announces(c):
             p = short_pick(c, 62) if c.get("evt") else None
             return 0 if p and ANN.search(p["title"]) else 1
         for c in sorted(clusters, key=lambda c: (announces(c), -c["score"] * (STICKY if c.get("inc") else 1))):
             if c["sport"] == "media": continue
+            if any(len(c["_caps"] & chosen_caps[k_]) >= 2 for k_ in range(len(chosen_caps))): continue
             trusted = c["n"] >= lead_n and max(i["w"] for i in c["items"]) >= lead_w
             if len(top) < nh and (trusted or not strict):
                 p = short_pick(c, 62)
                 if p:
-                    c["rep"] = p; top.append(mk(c, 62)); top_clusters.append(c); used.add(id(c)); continue
+                    c["rep"] = p; top.append(mk(c, 62)); top_clusters.append(c); chosen_caps.append(c["_caps"]); used.add(id(c)); continue
             if len(topleft) < 4 and (c["n"] >= 2 or not strict):
                 p = short_pick(c, 95)
                 if p:
-                    c["rep"] = p; topleft.append(mk(c, 95)); used.add(id(c))
+                    c["rep"] = p; topleft.append(mk(c, 95)); chosen_caps.append(c["_caps"]); used.add(id(c))
             if len(top) >= nh and len(topleft) >= 4: break
         return top, topleft, used
 
