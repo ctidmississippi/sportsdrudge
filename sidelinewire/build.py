@@ -429,19 +429,35 @@ def main():
     nh = cfg.get("headline_lines", 2)
     lead_n, lead_w = max(cfg.get("lead_min_sources", 3), 5), cfg.get("lead_min_weight", 1.0)
 
+    # Stickiness: last hour's two lead stories keep their slot unless a challenger beats them by 10%.
+    STICKY = 1.10
+    prev_leads = []
+    for b_ in (cfg.get("site_url", "").rstrip("/"), os.environ.get("HISTORY_FALLBACK", "").rstrip("/")):
+        if not b_: continue
+        try:
+            with urllib.request.urlopen(f"{b_}/leads.json?{int(now.timestamp())}", timeout=15) as r_:
+                prev_leads = json.loads(r_.read().decode("utf-8")).get("titles", []); break
+        except Exception:
+            continue
+    prev_tok = [norm_tokens(t_) for t_ in prev_leads]
+    for c in clusters:
+        c["inc"] = any(sim(norm_tokens(c["rep"]["title"]), p_) >= 0.5 or any(sim(norm_tokens(i["title"]), p_) >= 0.6 for i in c["items"]) for p_ in prev_tok)
+    top_clusters = []
+
     def choose(strict):
         top, topleft, used = [], [], set()
+        top_clusters.clear()
         ANN = re.compile(r"lock(?:s|ed)? (?:out|its|the|players)|lockout (?:begins|is on|starts)", re.I)
         def announces(c):
             p = short_pick(c, 62) if c.get("evt") else None
             return 0 if p and ANN.search(p["title"]) else 1
-        for c in sorted(clusters, key=announces):
+        for c in sorted(clusters, key=lambda c: (announces(c), -c["score"] * (STICKY if c.get("inc") else 1))):
             if c["sport"] == "media": continue
             trusted = c["n"] >= lead_n and max(i["w"] for i in c["items"]) >= lead_w
             if len(top) < nh and (trusted or not strict):
                 p = short_pick(c, 62)
                 if p:
-                    c["rep"] = p; top.append(mk(c, 62)); used.add(id(c)); continue
+                    c["rep"] = p; top.append(mk(c, 62)); top_clusters.append(c); used.add(id(c)); continue
             if len(topleft) < 4 and (c["n"] >= 2 or not strict):
                 p = short_pick(c, 95)
                 if p:
@@ -459,6 +475,10 @@ def main():
             for u_, s_ in m_.get("img_src", {}).items():
                 if m_["img"] == u_ or m_["img"] == re.sub(r"/standard/\d+/", "/standard/976/", u_):
                     m_["img_credit"] = s_; break
+    try:
+        (Path(args.out).parent / "leads.json").write_text(json.dumps({"titles": [c["rep"]["title"] for c in top_clusters[:2]]}))
+    except Exception:
+        pass
     rest = [c for c in clusters if id(c) not in used]
     mcl = [c for c in rest if c["sport"] == "media" and media_ok(c)][: cfg.get("media_items", 8)]
     mused = {id(c) for c in mcl}
