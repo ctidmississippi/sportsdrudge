@@ -20,6 +20,10 @@ GAMERESULT = re.compile(r"\b(blanks?|beats?|tops?|edges?|routs?|downs?|stuns?|ho
 NONLATIN = re.compile(r"[\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]")
 VIEWING = re.compile(r"\b(how to watch|where to watch|how to stream|watch live|live ?stream(?:ing)?|tv channel|tv schedule|start time|kickoff time|game preview|odds|predictions?)\b", re.I)
 HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\b", re.I)
+LOCALLIST = re.compile(r"(\b(?:prep|high school|hs)\s+(?:girls|boys)\b|\b(?:girls|boys)['’]?\s+(?:wrestling|basketball|volleyball|soccer|swimming|bowling|track|cross country|lacrosse|hockey)\b|\ball[- ](?:area|conference|league|county|district|region|state|metro|city)\b|\bplayer of the year\b.*\b(?:girls|boys)\b|\b(?:ap top stories|top stories for)\b|^\s*top (?:stories|headlines)\b)", re.I)
+LOWSRC = re.compile(r"nfhs", re.I)
+WORLDCUP = re.compile(r"\bworld cup\b", re.I)
+NOTWC = re.compile(r"\b(ski|skiing|alpine|biathlon|luge|bobsled|skeleton|snowboard|cricket|rugby|speed skating|cross[- ]country|ski jump|freestyle|nordic|curling|t20|odi)\b", re.I)
 TONE = re.compile(r"\b(shit\w*|fuck\w*|bullshit|asshole\w*|dumbass|jackass|pervert\w*|scumbag\w*|sleazeball\w*|moron\w*|idiot\w*|imbecile\w*|retard\w*|piss(?:ed)? off|crippled|cripples?)\b", re.I)
 FILLER = re.compile(r"\b(pff grades?|grades are (?:live|in)|snap counts?|page \d+ of \d+)\b", re.I)
 STOCKCOL = re.compile(r"\b(stock (?:market )?report|stock watch|stock up,? stock down|stock risers?|risers? (?:and|&) fallers?|buy,? sell,? hold|grades?:|report card)\b", re.I)
@@ -210,7 +214,9 @@ def score(c, now, half_life_h):
     age_h = (now - newest).total_seconds() / 3600 if newest else 24
     rec = 0.5 ** (max(age_h, 0) / half_life_h)
     wsum = sum(max(i["w"] for i in c["items"] if pages.fam(i["source"]) == s) for s in srcs)
-    return (math.log2(1 + len(srcs)) * 3 + wsum * 0.6) * (0.25 + rec)
+    base = (math.log2(1 + len(srcs)) * 3 + wsum * 0.6) * (0.25 + rec)
+    if any(WORLDCUP.search(i["title"]) and not NOTWC.search(i["title"]) for i in c["items"]): base *= 1.35
+    return base
 
 def rep(c):
     # prefer a heavy-weight source with a reasonably short title
@@ -345,7 +351,7 @@ def main():
 
     before = len(items)
     raw_items = list(items)
-    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not LOCALLIST.search(i["title"]) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
     items = [i for i in base if not offtopic(i["title"])]
     beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]
     print(f"filtered {before - len(items)} promo/betting items", file=sys.stderr)
@@ -519,6 +525,7 @@ def main():
             "top_women_clusters": [row(c) for c in sorted(wc, key=lambda c: -c["score"])[:30]],
             "women_dropped_by_filters": dropped[:40],
             "tone_dropped": tone_dropped[:40],
+            "top_all": [{"title": c["rep"]["title"][:110], "sport": c["sport"], "n": c["n"], "score": round(c["score"], 1), "sources": sorted({i["source"] for i in c["items"]})[:25]} for c in sorted(clusters, key=lambda c: -c["score"])[:40]],
             "by_sport_women": {k: sum(1 for c in wc if c["sport"] == k) for k in {c["sport"] for c in wc}},
         }
         (Path(args.out).parent / "audit.json").write_text(json.dumps(audit, indent=1))
