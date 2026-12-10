@@ -221,6 +221,9 @@ def cluster(items, thresh):
             clusters.append({"items": [it]})
     return clusters
 
+COACHMOVE = re.compile(r"\b(?:(?:hires?|hired|fires?|fired|names?|named|parts? ways with|agrees? to|lands?|poaches|poached|replaces?|leaves?|leaving|resigns?|steps? down|taking|takes|to become|expected to (?:be )?(?:hire|name|take)).{0,45}\b(?:head )?(?:coach|manager)\b|(?:head )?(?:coach|manager)\b.{0,45}\b(?:hired|fired|named|leaving|leaves|resigns|steps down|takes? (?:over|the)|taking the|in talks|to leave|expected to)\b|\b(?:acknowledges?|confirms?|denies|in) .{0,25}\btalks\b|coaching (?:search|change|vacancy|carousel)|\bnew head coach\b)", re.I)
+ANCHOR = {"espn": 1.15, "ap": 1.10}
+
 def score(c, now, half_life_h):
     srcs = {pages.fam(i["source"]) for i in c["items"]}
     newest = max((i["date"] for i in c["items"] if i["date"]), default=None)
@@ -229,6 +232,8 @@ def score(c, now, half_life_h):
     wsum = sum(max(i["w"] for i in c["items"] if pages.fam(i["source"]) == s) for s in srcs)
     base = (math.log2(1 + len(srcs)) * 3 + wsum * 0.6) * (0.25 + rec)
     if any(WORLDCUP.search(i["title"]) and not NOTWC.search(i["title"]) for i in c["items"]): base *= 1.35
+    base *= max([ANCHOR[a] for a in srcs if a in ANCHOR] or [1.0])
+    if len(srcs) >= 8 and any(COACHMOVE.search(i["title"]) for i in c["items"]): base *= 1.25
     return base
 
 def rep(c):
