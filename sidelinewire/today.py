@@ -70,6 +70,43 @@ def injuries(c):
         if a and st: out.append(f"{a} ({st.lower()})")
     return out
 
+DFO_RAW = {"html": ""}
+
+def dfo_goalies():
+    """Starting goalies from Daily Faceoff: {team name lowercased: (goalie, status)}."""
+    out = {}
+    try:
+        req = urllib.request.Request("https://www.dailyfaceoff.com/starting-goalies", headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36", "Accept": "text/html"})
+        page = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace")
+    except Exception as ex:
+        DFO_RAW["html"] = f"fetch failed: {ex}"
+        return out
+    DFO_RAW["html"] = page[:400000]
+    import re
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page, re.S)
+    if not m: return out
+    try: data = json.loads(m.group(1))
+    except Exception: return out
+    def walk(o):
+        if isinstance(o, dict):
+            if "homeGoalieName" in o and "awayGoalieName" in o: yield o
+            for v in o.values(): yield from walk(v)
+        elif isinstance(o, list):
+            for v in o: yield from walk(v)
+    for g in walk(data):
+        for side in ("home", "away"):
+            team = (g.get(side + "TeamName") or "").lower().strip()
+            nm = g.get(side + "GoalieName")
+            if team and nm:
+                out[team] = (nm, g.get(side + "NewsStrengthName") or "")
+    return out
+
+def goalie_for(dfo, team_name):
+    t = (team_name or "").lower()
+    for k, v in dfo.items():
+        if k and (k in t or t in k or k.split()[-1] == t.split()[-1]): return v
+    return None
+
 def inj_map(path):
     j = get(f"{BASE}{path}/injuries") or {}
     out = {}
@@ -85,7 +122,7 @@ def inj_map(path):
         out[tid] = [f"{n} ({s.lower()})" for _, n, s in rows[:5]]
     return out
 
-def card(ev, notable, inj=None, plabel="Probable starters"):
+def card(ev, notable, inj=None, plabel="Probable starters", dfo=None):
     comp = (ev.get("competitions") or [{}])[0]
     cs = comp.get("competitors") or []
     home = next((c for c in cs if c.get("homeAway") == "home"), cs[0] if cs else None)
@@ -113,6 +150,10 @@ def card(ev, notable, inj=None, plabel="Probable starters"):
     meta = " · ".join(x for x in [status, E(bc), E(venue)] if x)
     rows = []
     pa, ph = probable(away), probable(home)
+    if dfo:
+        ga, gh = goalie_for(dfo, na), goalie_for(dfo, nh)
+        if ga: pa = f"{ga[0]}{' (' + ga[1].lower() + ')' if ga[1] else ''}"
+        if gh: ph = f"{gh[0]}{' (' + gh[1].lower() + ')' if gh[1] else ''}"
     if pa or ph: rows.append((plabel, f"{E(na.split()[-1])}: {E(pa) or 'TBD'}<br>{E(nh.split()[-1])}: {E(ph) or 'TBD'}"))
     la, lh = leaders(away), leaders(home)
     if la or lh:
@@ -140,12 +181,13 @@ def build(now):
         cards = []
         for e in evs:
             try:
-                c_ = card(e, notable, inj, plabel)
+                c_ = card(e, notable, inj, plabel, dfo if path.endswith('/nhl') else None)
                 if c_: cards.append(c_)
             except Exception as ex_:
                 print("today card skipped:", head, ex_)
         cards.sort(key=lambda x: x[0])
         return head, cards, len(evs), j is not None
+    dfo = dfo_goalies()
     with ThreadPoolExecutor(8) as ex:
         res = list(ex.map(one, LEAGUES))
     return res

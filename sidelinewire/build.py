@@ -584,6 +584,7 @@ def main():
     flt["women"] = women_page_ok
     try:
         (out.parent / "today.html").write_text(todaypg.render(pages, cfg, stats, now, css, js, todaypg.build(now)))
+        (out.parent / "dfo_raw.html").write_text(todaypg.DFO_RAW["html"])
     except Exception as e_:
         print("today page failed:", e_, file=sys.stderr)
     (out.parent / "scores.html").write_text(pages.render_scores(cfg, stats, now, css))
