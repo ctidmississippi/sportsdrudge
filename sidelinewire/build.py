@@ -20,6 +20,7 @@ GAMERESULT = re.compile(r"\b(blanks?|beats?|tops?|edges?|routs?|downs?|stuns?|ho
 NONLATIN = re.compile(r"[\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]")
 VIEWING = re.compile(r"\b(how to watch|where to watch|how to stream|watch live|live ?stream(?:ing)?|tv channel|tv schedule|start time|kickoff time|game preview|odds|predictions?)\b", re.I)
 HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\b", re.I)
+TONE = re.compile(r"\b(shit\w*|fuck\w*|bullshit|asshole\w*|dumbass|jackass|pervert\w*|scumbag\w*|sleazeball\w*|moron\w*|idiot\w*|imbecile\w*|retard\w*|piss(?:ed)? off|crippled|cripples?)\b", re.I)
 FILLER = re.compile(r"\b(pff grades?|grades are (?:live|in)|snap counts?|page \d+ of \d+)\b", re.I)
 STOCKCOL = re.compile(r"\b(stock (?:market )?report|stock watch|stock up,? stock down|stock risers?|risers? (?:and|&) fallers?|buy,? sell,? hold|grades?:|report card)\b", re.I)
 LEAGUEWIDE = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|mls|college football|cfb|ncaa|big ten|sec|acc|big 12|top 25|league|all 32|every team|power rankings?)\b", re.I)
@@ -338,7 +339,8 @@ def main():
         print("Too few items; refusing to overwrite the page.", file=sys.stderr); sys.exit(2)
 
     before = len(items)
-    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
+    raw_items = list(items)
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
     items = [i for i in base if not offtopic(i["title"])]
     beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]
     print(f"filtered {before - len(items)} promo/betting items", file=sys.stderr)
@@ -487,6 +489,33 @@ def main():
         c["sport"] = "other"; c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
     bcl = sorted([c for c in bcl if c["n"] >= 3], key=lambda c: -c["score"])[:2]
     beyond = [mk(c) for c in bcl]
+    # ---- audit: how are women's sports faring? (written to audit.json for review) ----
+    try:
+        STRONG_W = re.compile(r"\b(wnba|nwsl|wta|pwhl|unrivaled|women'?s|womens|softball|volleyball|uswnt|lionesses|lpga|lady (?:vols|vols|tigers|rebels|bulldogs|gators|hogs|bears|cougars|jackets|raiders|wolfpack|seminoles|gamecocks))\b", re.I)
+        def is_w(t): return bool(STRONG_W.search(t))
+        pos = {}
+        for c in sorted(clusters, key=lambda c: -c["score"]):
+            pos[id(c)] = pos.get(c["sport"], 0) + 1
+        wc = [c for c in clusters if is_w(c["rep"]["title"]) or sum(is_w(i["title"]) for i in c["items"]) >= max(1, len(c["items"]) // 2)]
+        def row(c): return {"title": c["rep"]["title"][:120], "sport": c["sport"], "outlets": c["n"], "rank_in_sport": pos[id(c)], "score": round(c["score"], 1)}
+        base_ids = {id(i) for i in base}
+        dropped = [i["title"][:120] for i in raw_items if is_w(i["title"]) and id(i) not in base_ids]
+        tone_dropped = [i["title"][:140] for i in raw_items if TONE.search(i["title"])]
+        audit = {
+            "generated": now.isoformat(),
+            "raw_items": len(raw_items), "raw_women": sum(is_w(i["title"]) for i in raw_items),
+            "after_filters": len(items), "women_after_filters": sum(is_w(i["title"]) for i in items),
+            "clusters": len(clusters), "women_clusters": len(wc),
+            "women_n2": sum(1 for c in wc if c["n"] >= 2), "all_n2": sum(1 for c in clusters if c["n"] >= 2),
+            "women_n5": sum(1 for c in wc if c["n"] >= 5), "all_n5": sum(1 for c in clusters if c["n"] >= 5),
+            "top_women_clusters": [row(c) for c in sorted(wc, key=lambda c: -c["score"])[:30]],
+            "women_dropped_by_filters": dropped[:40],
+            "tone_dropped": tone_dropped[:40],
+            "by_sport_women": {k: sum(1 for c in wc if c["sport"] == k) for k in {c["sport"] for c in wc}},
+        }
+        (Path(args.out).parent / "audit.json").write_text(json.dumps(audit, indent=1))
+    except Exception as e:
+        print("audit failed:", e, file=sys.stderr)
     css = (ROOT / "style.css").read_text()
     jsf = ROOT / "ticker.js"
     js = jsf.read_text() if jsf.exists() else ""
@@ -497,7 +526,7 @@ def main():
     for k in ("golf", "tennis", "motor"): flt[k] = (lambda c, k=k: c["sport"] == "other" and niche(c) == k)
     flt["more"] = lambda c: c["sport"] == "other"
     (out.parent / "scores.html").write_text(pages.render_scores(cfg, stats, now, css))
-    (out.parent / "about.html").write_text(pages.render_about(cfg, stats, now, css, js, len(feeds)))
+    (out.parent / "about.html").write_text(pages.render_about(cfg, stats, now, css, js, len(feeds), sorted({f['name'] for f in feeds}, key=str.lower)))
     for k, f in flt.items():
         its = [mk(c) for c in clusters if c["sport"] != "media" and f(c)][:48]
         (out.parent / f"{k}.html").write_text(pages.render_sport(cfg, k, its, stats, now, css, js))

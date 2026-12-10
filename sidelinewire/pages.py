@@ -266,26 +266,44 @@ def render_sport(cfg, key, items, stats, now, css="", js=""):
     return shell(cfg, body, now, stats, js, css, key, title=name)
 
 
-def render_about(cfg, stats, now, css="", js="", nfeeds=0):
-    sched = "every hour from 6 AM to 2 AM Central"
+def render_about(cfg, stats, now, css="", js="", nfeeds=0, outlets=None):
+    sched = "every hour, from 6 AM to 2 AM Central"
+    name = E(cfg.get("site_name", "The Big Board"))
+    n = nfeeds or stats["total"]
+    outlet_html = ""
+    if outlets:
+        outlet_html = ('<details><summary>See the full outlet list (%d)</summary><p class="outlets">%s</p></details>'
+                       % (len(outlets), " &middot; ".join(E(o) for o in outlets)))
     body = f"""<article class="about">
-<h2 class="pagehead">How this works</h2>
-<p class="dek" style="margin-left:0">{E(cfg.get('site_name', 'The Big Board'))} is an automated front page. It reads about {nfeeds or stats['total']} sports news feeds, groups headlines about the same story, and ranks them. No one hand-picks stories, and we do not write the headlines. Every headline links to the original outlet.</p>
-<h3>Updates</h3>
-<p>The page rebuilds {sched} (it may shift an hour during daylight saving time). The time on each story ("12m ago", or a date once it is over a day old) is the newest publication time among the outlets covering it. The live scoreboard at the top reads ESPN's public scoreboard every minute. That feed is unofficial, so if it is down the page says so and links to ESPN's own scoreboard.</p>
-<h3>Ranking</h3>
-<p>A story ranks higher when more independent outlets carry it, when those outlets are trusted sources, and when it is recent. Outlets that run the same wire or syndicated copy (for example AP and the newspapers that reprint it, or a newspaper chain's local sites) count as one voice, not many. The count you see is those independent voices.</p>
+<h2 class="pagehead">About {name}</h2>
+<p class="dek" style="margin-left:0">{name} is an automated sports front page. Every {sched.split(',')[0]}, a script reads about {n} sports news feeds, groups the headlines that are about the same story, and ranks the stories by how many outlets cover them. Every headline links to the outlet that published it.</p>
+<h3>Who makes it</h3>
+<p>Built and run by Nick Carr. It is one person's project, part of <a href="../">nicholasncarr.com</a>. No editors choose the stories and no writers rewrite the headlines. The ranking is done by a script, and the code that does it is public on <a href="https://github.com/ctidmississippi/sportsdrudge">GitHub</a>.</p>
+<h3>What you are looking at</h3>
+<ul><li>Headlines are quoted as each outlet published them, with the outlet's name. Click one and you go to the outlet's own page, where the reporting lives.</li>
+<li>The short line under some headlines is the first few words of the outlet's own summary of the story, and the photos are served from the outlets' own sites. Photos only appear when they match the story, and the photo's outlet is the link it points to. Where no photo fits, there is none.</li>
+<li>Scores come straight from ESPN's public scoreboard. That feed is unofficial, so if it is down the page says so.</li></ul>
+<h3>How stories are ranked</h3>
+<p>A story ranks higher when more independent outlets carry it and when it is recent. Outlets that run the same wire or syndicated copy (AP and the papers that reprint it, or a newspaper chain's local sites) count as one voice, not many.</p>
+<p><b>What the ranking measures:</b> how widely a story is being covered right now. It does <b>not</b> measure how important a story is, and it can be wrong. A story broken by three local papers will rank below a transaction that 30 national sites repeat, even if the local story matters more to you. The Business box and the sport pages exist so that smaller stories are not buried by the biggest ones.</p>
+<p>Women's and men's sports go through the same ranking with no boost or penalty. Because fewer outlets cover women's sports, we check regularly that good stories are still reaching the page.</p>
 <h3>What we leave out</h3>
-<p>Betting and odds content, fantasy advice, game previews and live blogs, stat and team landing pages, and non-sports news. A small "Beyond the Game" box appears only when several independent outlets report a story that crosses into sports, such as a league, athlete or coach in the news.</p>
-<h3>Accuracy and corrections</h3>
-<ul><li>Headlines are quoted from the outlets as they publish them. When an outlet changes a headline or removes a story, our next update reflects it.</li>
-<li>Claims such as "record" or "biggest ever" that only one outlet reports are marked "single source".</li>
-<li>Stories are sorted into sports by feed and by keywords. Team nicknames shared across leagues (Jets, Giants, Cardinals, Rangers, Panthers, Kings) can occasionally land under the wrong sport. Tell us if you spot one.</li>
-<li>Some links pass through Google News before reaching the outlet. Where a direct link to the same story exists, we prefer it.</li></ul>
+<p>Betting and odds content, fantasy advice, game previews and live blogs, stat and team landing pages, non-sports news, and headlines with profanity or personal insults. A small "Beyond the Game" box appears only when several independent outlets report a story that crosses into sports.</p>
+<h3>Where the outlets come from</h3>
+<p>Outlets are listed in a public feed file. Some are national networks and newspapers, some are team and conference sites, and a few are opinion and media-criticism sites, which are collected in the Business tab only when a headline is about the business of sports. Having an outlet on the list is not an endorsement of it. If an outlet you read is missing, tell us. {outlet_html}</p>
+<h3>Updates and corrections</h3>
+<ul><li>The page rebuilds {sched}. The time on each story is the newest publication time among the outlets covering it.</li>
+<li>When an outlet changes a headline or removes a story, our next update reflects it.</li>
+<li>Claims like "record" or "biggest ever" that only one outlet reports are marked "single source".</li>
+<li>Stories are sorted into sports by feed and keywords. Team nicknames shared across leagues (Jets, Giants, Cardinals, Rangers, Panthers, Kings) can occasionally land under the wrong sport.</li></ul>
+<h3>Report a problem</h3>
+<p>Found a wrong sport, a bad photo, a headline that should not be here, or a missing outlet? Open an issue on <a href="https://github.com/ctidmississippi/sportsdrudge/issues">GitHub</a> and say which headline and when you saw it. We fix what we can.</p>
+<h3>Privacy</h3>
+<p>No ads, no analytics and no cookies are set by this site. Your browser does load fonts from Google, scores from ESPN, and photos from the outlets that published them, so those services see your visit as they would on any website that uses them.</p>
 <h3>Last checked</h3>
 <p>{stats['ok']} of {stats['total']} sources reported in the latest update.</p>
 </article>"""
-    return shell(cfg, body, now, stats, js, css, "about", title="How this works")
+    return shell(cfg, body, now, stats, js, css, "about", title="About")
 
 SCORES_JS = r"""(function () {
   var root = document.getElementById("scores");
