@@ -219,7 +219,7 @@ def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=N
     if h0 and h0.get("img"):
         img = (f'<div class="photo"><a href="{E(lead["link"])}" rel="noopener"><img src="{E(h0["img"])}" alt="" referrerpolicy="no-referrer" '
                f'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'\'">'
-               + (f'<img src="{lead_img}" alt="" style="display:none">' if lead_img else "") + '</a></div>')
+               + (f'<img src="{lead_img}" alt="" style="display:none">' if lead_img else "") + '</a>' + (f'<div class="credit">Photo: {E(h0["img_credit"])}</div>' if h0.get("img_credit") else "") + '</div>')
     else:
         img = f'<div class="photo"><a href="{E(lead["link"])}" rel="noopener"><img src="{lead_img}" alt=""></a>{credit}</div>' if lead_img else ""
     h1 = big[1] if len(big) > 1 else None
@@ -233,7 +233,7 @@ def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=N
     leadhtml = ((head(h0, "h2") + img) if h0 else img) + (how_box(h0) if h0 else "")
     thumb = ""
     if h1 and h1.get("img"):
-        thumb = f'<div class="thumb"><img src="{E(h1["img"])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></div>'
+        thumb = f'<div class="thumb"><img src="{E(h1["img"])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">' + (f'<div class="credit">Photo: {E(h1["img_credit"])}</div>' if h1.get("img_credit") else "") + '</div>'
     sidehtml = (head(h1, "h3") + thumb) if h1 else ""
     mediahtml = ('<div class="sub"><span class="tag">Sports Business</span>' + "".join(f'<h4>{link(i)}</h4><small>{meta(i, nowts)}</small>' for i in (media or [])[:6]) + "</div>") if media else ""
     beyondhtml = ""

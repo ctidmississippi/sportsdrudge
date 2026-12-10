@@ -390,7 +390,7 @@ def main():
         if badge and not coherent(c, r): badge = ""
         return {"link": r["link"], "text": clean_title(r["title"], maxlen), "cluster": c["items"], "n": c["n"], "sport": c["sport"],
                 "hot": False, "newest": newest, "niche": niche(c) if c["sport"] == "other" else None,
-                "img": imgs[0] if imgs else None, "imgs": imgs[:8], "dek": dek, "badge": badge,
+                "img": imgs[0] if imgs else None, "imgs": imgs[:8], "img_src": {i["img"]: i["source"] for i in c["items"] if i.get("img")}, "dek": dek, "badge": badge,
                 "flag": "single source" if (c["n"] < 2 and CLAIM.search(r["title"])) else ""}
 
     GENERIC_CAPS = {"nfl", "nba", "nhl", "mlb", "ncaa", "college", "football", "basketball", "day", "week", "national", "signing", "top", "class", "final", "game", "season", "news", "report", "report:", "update", "live", "sources", "source", "what", "which", "when", "where", "here", "this", "that", "with", "from", "after", "before", "will", "have"}
@@ -440,6 +440,11 @@ def main():
         top, topleft, used = choose(False)
     for k_, m_ in enumerate(top[:2]):
         m_["img"] = best_img(m_.get("imgs", []), cfg.get("lead_min_px", 600) if k_ == 0 else cfg.get("thumb_min_px", 400))
+        m_["img_credit"] = ""
+        if m_["img"]:
+            for u_, s_ in m_.get("img_src", {}).items():
+                if m_["img"] == u_ or m_["img"] == re.sub(r"/standard/\d+/", "/standard/976/", u_):
+                    m_["img_credit"] = s_; break
     rest = [c for c in clusters if id(c) not in used]
     mcl = [c for c in rest if c["sport"] == "media" and media_ok(c)][: cfg.get("media_items", 8)]
     mused = {id(c) for c in mcl}
