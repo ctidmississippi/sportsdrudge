@@ -21,7 +21,7 @@ GAMERESULT = re.compile(r"\b(blanks?|beats?|tops?|edges?|routs?|downs?|stuns?|ho
 NONLATIN = re.compile(r"[\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]")
 VIEWING = re.compile(r"\b(how to watch|where to watch|how to stream|watch live|live ?stream(?:ing)?|tv channel|tv schedule|start time|kickoff time|game preview|odds|predictions?)\b", re.I)
 HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\b", re.I)
-LOCALLIST = re.compile(r"(\b(?:prep|high school|hs)\s+(?:girls|boys)\b|\b(?:girls|boys)['’]?\s+(?:wrestling|basketball|volleyball|soccer|swimming|bowling|track|cross country|lacrosse|hockey)\b|\ball[- ](?:area|conference|league|county|district|region|state|metro|city)\b|\bplayer of the year\b.*\b(?:girls|boys)\b|\b(?:ap top stories|top stories for)\b|^\s*top (?:stories|headlines)\b)", re.I)
+LOCALLIST = re.compile(r"(\b(?:named|names|earns?|earned|selected|picked|honou?red|tabbed)\b.{0,40}\b(?:all[- ][a-z0-9&]+|first|second|third)[- ](?:team|conference)\b|\ball[- ][a-z0-9&]+ (?:first|second|third) team\b|\b(?:first|second|third)[- ]team all[- ]|\bhonorable mention\b|\b(?:player|athlete|rookie|freshman|goalie|goaltender|defenseman|pitcher) of the (?:week|month)\b|\bweekly (?:honors|awards)\b|\b(?:prep|high school|hs)\s+(?:girls|boys)\b|\b(?:girls|boys)['’]?\s+(?:wrestling|basketball|volleyball|soccer|swimming|bowling|track|cross country|lacrosse|hockey)\b|\ball[- ](?:area|conference|league|county|district|region|state|metro|city)\b|\bplayer of the year\b.*\b(?:girls|boys)\b|\b(?:ap top stories|top stories for)\b|^\s*top (?:stories|headlines)\b)", re.I)
 LOWSRC = re.compile(r"nfhs", re.I)
 WORLDCUP = re.compile(r"\bworld cup\b", re.I)
 NOTWC = re.compile(r"\b(ski|skiing|alpine|biathlon|luge|bobsled|skeleton|snowboard|cricket|rugby|speed skating|cross[- ]country|ski jump|freestyle|nordic|curling|t20|odi)\b", re.I)
@@ -120,6 +120,12 @@ def parse(data, feed):
 
 STRONG_W = re.compile(r"\b(wnba|nwsl|wta|pwhl|unrivaled|women'?s|womens|softball|volleyball|uswnt|lionesses|lpga|lady (?:vols|tigers|rebels|bulldogs|gators|hogs|bears|cougars|jackets|raiders|wolfpack|seminoles|gamecocks))\b", re.I)
 def is_w(t): return bool(STRONG_W.search(t))
+SOFT = re.compile(r"\b(shares why|explains why|reveals why|why (?:she|he|they) (?:chose|chooses|picked|joined|left|stayed)|chose|opens up|reflects?|weighs in|reacts?|responds?|sounds off|hot take|on caitlin clark|says she|says he)\b", re.I)
+def women_page_ok(c):
+    if not is_wc(c) or c["n"] < 2: return False
+    t = c["rep"]["title"]
+    if SOFT.search(t) and c["n"] < 5: return False
+    return c["n"] >= 3 or bool(NEWSHOOK.search(t))
 def is_wc(c):
     return is_w(c["rep"]["title"]) or sum(is_w(i["title"]) for i in c["items"]) >= max(1, len(c["items"]) // 2)
 
@@ -548,6 +554,7 @@ def main():
             "top_women_clusters": [row(c) for c in sorted(wc, key=lambda c: -c["score"])[:30]],
             "women_dropped_by_filters": dropped[:40],
             "tone_dropped": tone_dropped[:40],
+            "women_page": [{"title": c["rep"]["title"][:120], "sport": c["sport"], "n": c["n"], "sources": sorted({i["source"] for i in c["items"]})[:12]} for c in sorted(clusters, key=lambda c: -c["score"]) if women_page_ok(c)][:60],
             "top_all": [{"title": c["rep"]["title"][:110], "sport": c["sport"], "n": c["n"], "score": round(c["score"], 1), "sources": sorted({i["source"] for i in c["items"]})[:25]} for c in sorted(clusters, key=lambda c: -c["score"])[:40]],
             "by_sport_women": {k: sum(1 for c in wc if c["sport"] == k) for k in {c["sport"] for c in wc}},
         }
@@ -563,7 +570,7 @@ def main():
     flt = {k: (lambda c, k=k: c["sport"] == k) for k in ("nfl", "cfb", "nba", "cbb", "mlb", "nhl", "soccer")}
     for k in ("golf", "tennis", "motor"): flt[k] = (lambda c, k=k: c["sport"] == "other" and niche(c) == k)
     flt["more"] = lambda c: c["sport"] == "other"
-    flt["women"] = lambda c: is_wc(c) and c["n"] >= 2
+    flt["women"] = women_page_ok
     try:
         (out.parent / "today.html").write_text(todaypg.render(pages, cfg, stats, now, css, js, todaypg.build(now)))
     except Exception as e_:
