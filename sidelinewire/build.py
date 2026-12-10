@@ -25,7 +25,7 @@ LOCALLIST = re.compile(r"(\b(?:prep|high school|hs)\s+(?:girls|boys)\b|\b(?:girl
 LOWSRC = re.compile(r"nfhs", re.I)
 WORLDCUP = re.compile(r"\bworld cup\b", re.I)
 NOTWC = re.compile(r"\b(ski|skiing|alpine|biathlon|luge|bobsled|skeleton|snowboard|cricket|rugby|speed skating|cross[- ]country|ski jump|freestyle|nordic|curling|t20|odi)\b", re.I)
-NONSPORT = re.compile(r"\b(food pantr\w+|food drive|toy drive|fundrais\w+|canned food|coat drive|blood drive|obituar\w+|school board|city council|road closure|weather forecast|snowfall|power outage|house fire|arrested|sentenced|lawsuit filed)\b", re.I)
+NONSPORT = re.compile(r"\b(food pantr\w+|food drive|toy drive|fundrais\w+|canned food|coat drive|blood drive|obituar\w+|school board|city council|road closure|weather forecast|snowfall|power outage|house fire)\b", re.I)
 SPORTWORD = re.compile(r"\b(win|wins|won|beat|beats|defeat\w*|lose|loses|lost|game|games|match|season|champion\w*|tournament|coach\w*|player\w*|league|team|teams|final|finals|playoff\w*|medal\w*|olympic\w*|race|racing|title|fight|bout|golf\w*|tennis|swim\w*|gymnast\w*|athlet\w*|rugby|cricket|cycl\w*|rider|ski|skier|skiing|volleyball|lacrosse|wrestl\w*|marathon runner|sprint\w*|score[sd]?|points|goal|goals|open|cup|grand slam|ranking|ranked|draft|trade[sd]?|sign[sd]?|injur\w*|vs\.?|v\.)\b", re.I)
 TONE = re.compile(r"\b(shit\w*|fuck\w*|bullshit|asshole\w*|dumbass|jackass|pervert\w*|scumbag\w*|sleazeball\w*|moron\w*|idiot\w*|imbecile\w*|retard\w*|piss(?:ed)? off|crippled|cripples?)\b", re.I)
 FILLER = re.compile(r"\b(pff grades?|grades are (?:live|in)|snap counts?|page \d+ of \d+)\b", re.I)
@@ -354,7 +354,7 @@ def main():
 
     before = len(items)
     raw_items = list(items)
-    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not (i.get("gn") and i["tag"] in ("other", "general") and not SPORTWORD.search(i["title"])) and not LOCALLIST.search(i["title"]) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LOCALLIST.search(i["title"]) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
     items = [i for i in base if not offtopic(i["title"])]
     beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]
     print(f"filtered {before - len(items)} promo/betting items", file=sys.stderr)
