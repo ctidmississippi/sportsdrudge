@@ -70,7 +70,22 @@ def injuries(c):
         if a and st: out.append(f"{a} ({st.lower()})")
     return out
 
-def card(ev, notable):
+def inj_map(path):
+    j = get(f"{BASE}{path}/injuries") or {}
+    out = {}
+    for t in j.get("injuries") or []:
+        tid = str(t.get("id", ""))
+        rows = []
+        for x in t.get("injuries") or []:
+            a = (x.get("athlete") or {})
+            nm = a.get("shortName") or a.get("displayName")
+            st = x.get("status") or (x.get("type") or {}).get("description") or ""
+            if nm and st: rows.append((0 if st.lower().startswith("out") else 1, nm, st))
+        rows.sort(key=lambda r: r[0])
+        out[tid] = [f"{n} ({s.lower()})" for _, n, s in rows[:5]]
+    return out
+
+def card(ev, notable, inj=None, plabel="Probable starters"):
     comp = (ev.get("competitions") or [{}])[0]
     cs = comp.get("competitors") or []
     home = next((c for c in cs if c.get("homeAway") == "home"), cs[0] if cs else None)
@@ -98,11 +113,12 @@ def card(ev, notable):
     meta = " · ".join(x for x in [status, E(bc), E(venue)] if x)
     rows = []
     pa, ph = probable(away), probable(home)
-    if pa or ph: rows.append(("Probable pitchers", f"{E(pa) or 'TBD'} vs. {E(ph) or 'TBD'}"))
+    if pa or ph: rows.append((plabel, f"{E(na.split()[-1])}: {E(pa) or 'TBD'}<br>{E(nh.split()[-1])}: {E(ph) or 'TBD'}"))
     la, lh = leaders(away), leaders(home)
     if la or lh:
         rows.append(("Leaders", f'{E(na.split()[-1])}: {E("; ".join(la)) or "n/a"}<br>{E(nh.split()[-1])}: {E("; ".join(lh)) or "n/a"}'))
-    ia, ih = injuries(away), injuries(home)
+    ia = (inj or {}).get(str(away.get('team', {}).get('id', '')), []) or injuries(away)
+    ih = (inj or {}).get(str(home.get('team', {}).get('id', '')), []) or injuries(home)
     if ia or ih:
         rows.append(("Injuries", f'{E(na.split()[-1])}: {E(", ".join(ia)) or "none listed"}<br>{E(nh.split()[-1])}: {E(", ".join(ih)) or "none listed"}'))
     note = "; ".join(n.get("headline", "") for n in (comp.get("notes") or []) if n.get("headline"))
@@ -119,10 +135,12 @@ def build(now):
         head, path, q, notable = l
         j = get(f"{BASE}{path}/scoreboard?dates={datestr}{q}")
         evs = (j or {}).get("events") or []
+        inj = inj_map(path) if path.split("/")[1] in ("nba", "nhl", "nfl", "mlb", "wnba") else {}
+        plabel = {"mlb": "Probable pitchers", "nhl": "Projected goalies"}.get(path.split("/")[1], "Probable starters")
         cards = []
         for e in evs:
             try:
-                c_ = card(e, notable)
+                c_ = card(e, notable, inj, plabel)
                 if c_: cards.append(c_)
             except Exception as ex_:
                 print("today card skipped:", head, ex_)
