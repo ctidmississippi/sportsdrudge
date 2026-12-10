@@ -28,7 +28,7 @@ NICHE_LABEL = {"track": "Track & Field", "swim": "Swimming", "gym": "Gymnastics"
                "cricket": "Cricket", "mma": "MMA & Boxing", "olympics": "Olympics", "volleyball": "Volleyball",
                "motor": "Motorsports", "tennis": "Tennis", "golf": "Golf", "winter": "Winter Sports", "college": "College Sports"}
 NAV = [("NFL", "nfl"), ("College Football", "cfb"), ("NBA", "nba"), ("College Hoops", "cbb"), ("MLB", "mlb"),
-       ("NHL", "nhl"), ("Soccer", "soccer"), ("Golf", "golf"), ("Tennis", "tennis"), ("Motorsports", "motor"), ("Women's", "women"), ("Business", "business"), ("More", "more")]
+       ("NHL", "nhl"), ("Soccer", "soccer"), ("Golf", "golf"), ("Tennis", "tennis"), ("Motorsports", "motor"), ("Women's", "women"), ("Today", "today"), ("Business", "business"), ("More", "more")]
 PAGE_TITLES = {k: n for n, k in NAV}
 CLOCKS_L = [("LA", "America/Los_Angeles"), ("CHI", "America/Chicago"), ("NYC", "America/New_York"), ("LON", "Europe/London")]
 CLOCKS_R = [("PAR", "Europe/Paris"), ("MOW", "Europe/Moscow"), ("TYO", "Asia/Tokyo"), ("MEL", "Australia/Melbourne")]

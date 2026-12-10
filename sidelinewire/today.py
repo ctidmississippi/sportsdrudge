@@ -1,0 +1,150 @@
+"""Today's slate: one card per game, built from ESPN's public scoreboard feed."""
+import json, html, urllib.request
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+from concurrent.futures import ThreadPoolExecutor
+
+E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
+CT = ZoneInfo("America/Chicago")
+BASE = "https://site.api.espn.com/apis/site/v2/sports/"
+
+# (heading, path, extra query, only-notable?)
+LEAGUES = [
+    ("NFL", "football/nfl", "", False),
+    ("College Football", "football/college-football", "&groups=80&limit=100", False),
+    ("NBA", "basketball/nba", "", False),
+    ("College Hoops, Men", "basketball/mens-college-basketball", "&groups=50&limit=200", True),
+    ("College Hoops, Women", "basketball/womens-college-basketball", "&groups=50&limit=200", True),
+    ("NHL", "hockey/nhl", "", False),
+    ("MLB", "baseball/mlb", "", False),
+    ("WNBA", "basketball/wnba", "", False),
+    ("Premier League", "soccer/eng.1", "", False),
+    ("Champions League", "soccer/uefa.champions", "", False),
+    ("La Liga", "soccer/esp.1", "", False),
+    ("Bundesliga", "soccer/ger.1", "", False),
+    ("Serie A", "soccer/ita.1", "", False),
+    ("MLS", "soccer/usa.1", "", False),
+]
+
+def get(url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 BigBoard"})
+        return json.load(urllib.request.urlopen(req, timeout=20))
+    except Exception:
+        return None
+
+def rank(c):
+    r = (c.get("curatedRank") or {}).get("current")
+    return r if isinstance(r, int) and 0 < r < 99 else None
+
+def team_line(c):
+    t = c.get("team", {})
+    r = rank(c)
+    rec = next((x.get("summary") for x in c.get("records", []) if x.get("type") == "total" or x.get("name") == "overall"), "")
+    if not rec and c.get("records"): rec = c["records"][0].get("summary", "")
+    name = t.get("displayName") or t.get("name") or "TBD"
+    return r, name, rec
+
+def leaders(c):
+    out = []
+    for l in (c.get("leaders") or [])[:3]:
+        top = (l.get("leaders") or [{}])[0]
+        a = (top.get("athlete") or {}).get("shortName") or (top.get("athlete") or {}).get("displayName")
+        v = top.get("displayValue")
+        lab = l.get("shortDisplayName") or l.get("displayName") or ""
+        if a and v: out.append(f"{a} {v} {lab}".strip())
+    return out
+
+def probable(c):
+    p = (c.get("probables") or [{}])[0]
+    a = (p.get("athlete") or {}).get("shortName")
+    return f"{a} ({p.get('displayValue') or p.get('statistics',[{}])[0].get('displayValue','')})".replace(" ()", "") if a else ""
+
+def injuries(c):
+    inj = c.get("injuries") or []
+    out = []
+    for x in inj[:4]:
+        a = (x.get("athlete") or {}).get("shortName") or ""
+        st = (x.get("status") or "")
+        if a and st: out.append(f"{a} ({st.lower()})")
+    return out
+
+def card(ev, notable):
+    comp = (ev.get("competitions") or [{}])[0]
+    cs = comp.get("competitors") or []
+    home = next((c for c in cs if c.get("homeAway") == "home"), cs[0] if cs else None)
+    away = next((c for c in cs if c.get("homeAway") == "away"), cs[1] if len(cs) > 1 else None)
+    if not home or not away: return None
+    ra, na, reca = team_line(away); rh, nh, rech = team_line(home)
+    if notable and not (ra or rh): return None
+    st = (ev.get("status") or {}).get("type") or {}
+    state = st.get("state")
+    try:
+        dt = datetime.fromisoformat(ev["date"].replace("Z", "+00:00")).astimezone(CT)
+        when = dt.strftime("%-I:%M %p CT")
+    except Exception:
+        dt, when = None, ""
+    if state == "in": status = f'<b class="live">LIVE</b> {E(st.get("shortDetail", ""))}'
+    elif state == "post": status = f'Final{" (" + E(st.get("shortDetail")) + ")" if "OT" in (st.get("shortDetail") or "") else ""}'
+    else: status = E(when)
+    def side(c, r, n, rec):
+        sc = f'<span class="sc">{E(c.get("score"))}</span>' if state in ("in", "post") and c.get("score") not in (None, "") else ""
+        rk = f'<i>{r}</i> ' if r else ""
+        return f'<div class="tm"><span>{rk}{E(n)} <small>{E(rec)}</small></span>{sc}</div>'
+    bc = ", ".join(sorted({n for b in (comp.get("broadcasts") or []) for n in (b.get("names") or [])})) or ", ".join(
+        (g.get("media") or {}).get("shortName", "") for g in (comp.get("geoBroadcasts") or [])[:2] if (g.get("media") or {}).get("shortName"))
+    venue = (comp.get("venue") or {}).get("fullName", "")
+    meta = " · ".join(x for x in [status, E(bc), E(venue)] if x)
+    rows = []
+    pa, ph = probable(away), probable(home)
+    if pa or ph: rows.append(("Probable pitchers", f"{E(pa) or 'TBD'} vs. {E(ph) or 'TBD'}"))
+    la, lh = leaders(away), leaders(home)
+    if la or lh:
+        rows.append(("Leaders", f'{E(na.split()[-1])}: {E("; ".join(la)) or "n/a"}<br>{E(nh.split()[-1])}: {E("; ".join(lh)) or "n/a"}'))
+    ia, ih = injuries(away), injuries(home)
+    if ia or ih:
+        rows.append(("Injuries", f'{E(na.split()[-1])}: {E(", ".join(ia)) or "none listed"}<br>{E(nh.split()[-1])}: {E(", ".join(ih)) or "none listed"}'))
+    note = "; ".join(n.get("headline", "") for n in (comp.get("notes") or []) if n.get("headline"))
+    if note: rows.append(("Note", E(note)))
+    link = next((l.get("href") for l in (ev.get("links") or []) if "summary" in (l.get("rel") or []) or "boxscore" in (l.get("rel") or [])), "") or ""
+    extra = "".join(f'<div class="gr"><b>{k}</b><span>{v}</span></div>' for k, v in rows)
+    more = f'<a class="gl" href="{E(link)}" rel="noopener">Game page: ESPN</a>' if link else ""
+    return (dt or datetime.max.replace(tzinfo=CT), f'<div class="game">{side(away, ra, na, reca)}{side(home, rh, nh, rech)}<div class="gm">{meta}</div>{extra}{more}</div>')
+
+def build(now):
+    d = now.astimezone(CT)
+    datestr = d.strftime("%Y%m%d")
+    def one(l):
+        head, path, q, notable = l
+        j = get(f"{BASE}{path}/scoreboard?dates={datestr}{q}")
+        evs = (j or {}).get("events") or []
+        cards = [c for c in (card(e, notable) for e in evs) if c]
+        cards.sort(key=lambda x: x[0])
+        return head, cards, len(evs), j is not None
+    with ThreadPoolExecutor(8) as ex:
+        res = list(ex.map(one, LEAGUES))
+    return res
+
+CSS = """.slate h3{font:600 12px 'Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase;border-bottom:2px solid var(--ink);padding-bottom:4px;margin:22px 0 10px}
+.slate .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.game{border:1px solid var(--rule);padding:10px 12px;font:14px/1.35 'Inter',sans-serif}
+.game .tm{display:flex;justify-content:space-between;gap:8px;font-weight:600}.game .tm small{font-weight:400;color:var(--mute)}
+.game .tm i{font-style:normal;font-size:11px;color:var(--mute)}.game .sc{font-variant-numeric:tabular-nums}
+.game .gm{font-size:12px;color:var(--mute);margin:5px 0}.game .gr{font-size:12.5px;margin-top:5px}.game .gr b{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.game .gl{display:inline-block;margin-top:6px;font-size:12px}.live{color:#b3261e}.slate .none{color:var(--mute);font-size:13px}
+.slate .more{font-size:12px;color:var(--mute);margin-top:6px}"""
+
+def render(pages, cfg, stats, now, css, js, res):
+    parts = []
+    total = 0
+    for head, cards, nev, ok in res:
+        if not cards: continue
+        total += len(cards)
+        hidden = nev - len(cards)
+        more = f'<div class="more">Showing games with a ranked team. {hidden} other games today are on the <a href="scores.html">Scores</a> page.</div>' if hidden > 0 and head.startswith("College Hoops") else ""
+        parts.append(f'<h3>{E(head)}</h3><div class="grid">{"".join(c[1] for c in cards)}</div>{more}')
+    day = now.astimezone(CT).strftime("%A, %B %-d")
+    body = f'<style>{CSS}</style><article class="slate"><h2 class="pagehead">Today: {E(day)}</h2>' + (
+        "".join(parts) if parts else '<p class="none">No games found for today. The next update lands within the hour.</p>'
+    ) + '<p class="more">Times are Central. Matchups, records, leaders and injuries come from ESPN\'s public scoreboard feed and can lag the teams\' own reports.</p></article>'
+    return pages.shell(cfg, body, now, stats, js, css, "today", title="Today")
