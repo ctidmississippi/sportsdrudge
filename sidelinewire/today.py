@@ -58,7 +58,8 @@ def leaders(c):
 def probable(c):
     p = (c.get("probables") or [{}])[0]
     a = (p.get("athlete") or {}).get("shortName")
-    return f"{a} ({p.get('displayValue') or p.get('statistics',[{}])[0].get('displayValue','')})".replace(" ()", "") if a else ""
+    st = (p.get("statistics") or [{}])[0].get("displayValue", "") if isinstance(p.get("statistics"), list) else ""
+    return f"{a} ({p.get('displayValue') or st})".replace(" ()", "") if a else ""
 
 def injuries(c):
     inj = c.get("injuries") or []
@@ -118,7 +119,13 @@ def build(now):
         head, path, q, notable = l
         j = get(f"{BASE}{path}/scoreboard?dates={datestr}{q}")
         evs = (j or {}).get("events") or []
-        cards = [c for c in (card(e, notable) for e in evs) if c]
+        cards = []
+        for e in evs:
+            try:
+                c_ = card(e, notable)
+                if c_: cards.append(c_)
+            except Exception as ex_:
+                print("today card skipped:", head, ex_)
         cards.sort(key=lambda x: x[0])
         return head, cards, len(evs), j is not None
     with ThreadPoolExecutor(8) as ex:
