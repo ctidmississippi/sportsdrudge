@@ -111,15 +111,20 @@ def parse(data, feed):
                         "source": src, "tag": feed.get("tag", "general"), "w": float(feed.get("w", 1)), "img": img, "desc": desc, "gn": "news.google.com" in feed["url"]})
     return out
 
+STRONG_W = re.compile(r"\b(wnba|nwsl|wta|pwhl|unrivaled|women'?s|womens|softball|volleyball|uswnt|lionesses|lpga|lady (?:vols|tigers|rebels|bulldogs|gators|hogs|bears|cougars|jackets|raiders|wolfpack|seminoles|gamecocks))\b", re.I)
+def is_w(t): return bool(STRONG_W.search(t))
+def is_wc(c):
+    return is_w(c["rep"]["title"]) or sum(is_w(i["title"]) for i in c["items"]) >= max(1, len(c["items"]) // 2)
+
 # ---------- classification ----------
 KW = [
  ("nfl", r"\b(nfl|quarterback|touchdown|super bowl|week \d+ (?:picks|preview)|chiefs|eagles|cowboys|packers|patriots|49ers|ravens|bengals|steelers|seahawks|commanders|giants|jets|bills|dolphins|texans|colts|titans|jaguars|broncos|raiders|chargers|rams|cardinals|saints|panthers|falcons|buccaneers|bears|lions|vikings|browns)\b"),
  ("cfb", r"\b(college football|cfp|heisman|ncaa football|sec|big ten|big 12|acc|bowl game|ranked|no\. \d+)\b"),
- ("cbb", r"\b(college basketball|march madness|ncaa tournament|final four|cbb)\b"),
+ ("cbb", r"\b(college basketball|march madness|ncaa tournament|final four|cbb|women'?s basketball|womens basketball|wbb|ncaa women'?s)\b"),
  ("nba", r"\b(nba|wnba|lakers|celtics|warriors|knicks|bucks|heat|spurs|nuggets|suns|clippers|thunder|rockets|mavericks|pistons|cavaliers|pacers|nets|bulls|hawks|magic|wizards|hornets|raptors|grizzlies|pelicans|kings|blazers|timberwolves|jazz|76ers|sixers)\b"),
  ("nhl", r"\b(nhl|stanley cup|hockey|bruins|rangers|maple leafs|canadiens|oilers|flames|canucks|avalanche|golden knights|kraken|predators|stars|blackhawks|red wings|lightning|panthers|hurricanes|devils|islanders|capitals|penguins|flyers|sabres|senators|wild|blues|jets|ducks|sharks|blue jackets|coyotes|mammoth)\b"),
  ("mlb", r"\b(mlb|world series|yankees|dodgers|mets|red sox|cubs|braves|astros|padres|phillies|orioles|rays|blue jays|guardians|tigers|twins|royals|mariners|rangers|angels|athletics|brewers|reds|pirates|cardinals|giants|rockies|diamondbacks|marlins|nationals|white sox|cy young|mvp)\b"),
- ("soccer", r"\b(premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer)\b"),
+ ("soccer", r"\b(nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer)\b"),
  ("other", r"\b(f1|formula 1|formula one|nascar|indycar|motogp|golf|pga|liv golf|tennis|atp|wta|ufc|mma|boxing|olympic|olympics|nba cup|track and field|athletics|marathon|swimming|gymnastics|cycling|tour de france|rugby|cricket|volleyball|lacrosse|softball|wrestling|skiing|figure skating|curling)\b"),
 ]
 NICHE = [
@@ -496,12 +501,10 @@ def main():
     beyond = [mk(c) for c in bcl]
     # ---- audit: how are women's sports faring? (written to audit.json for review) ----
     try:
-        STRONG_W = re.compile(r"\b(wnba|nwsl|wta|pwhl|unrivaled|women'?s|womens|softball|volleyball|uswnt|lionesses|lpga|lady (?:vols|vols|tigers|rebels|bulldogs|gators|hogs|bears|cougars|jackets|raiders|wolfpack|seminoles|gamecocks))\b", re.I)
-        def is_w(t): return bool(STRONG_W.search(t))
         pos = {}
         for c in sorted(clusters, key=lambda c: -c["score"]):
             pos[id(c)] = pos.get(c["sport"], 0) + 1
-        wc = [c for c in clusters if is_w(c["rep"]["title"]) or sum(is_w(i["title"]) for i in c["items"]) >= max(1, len(c["items"]) // 2)]
+        wc = [c for c in clusters if is_wc(c)]
         def row(c): return {"title": c["rep"]["title"][:120], "sport": c["sport"], "outlets": c["n"], "rank_in_sport": pos[id(c)], "score": round(c["score"], 1)}
         base_ids = {id(i) for i in base}
         dropped = [i["title"][:120] for i in raw_items if is_w(i["title"]) and id(i) not in base_ids]
@@ -530,6 +533,7 @@ def main():
     flt = {k: (lambda c, k=k: c["sport"] == k) for k in ("nfl", "cfb", "nba", "cbb", "mlb", "nhl", "soccer")}
     for k in ("golf", "tennis", "motor"): flt[k] = (lambda c, k=k: c["sport"] == "other" and niche(c) == k)
     flt["more"] = lambda c: c["sport"] == "other"
+    flt["women"] = lambda c: is_wc(c) and c["n"] >= 2
     (out.parent / "scores.html").write_text(pages.render_scores(cfg, stats, now, css))
     (out.parent / "about.html").write_text(pages.render_about(cfg, stats, now, css, js, len(feeds), sorted({f['name'] for f in feeds}, key=str.lower)))
     for k, f in flt.items():

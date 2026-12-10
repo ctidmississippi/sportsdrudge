@@ -28,7 +28,7 @@ NICHE_LABEL = {"track": "Track & Field", "swim": "Swimming", "gym": "Gymnastics"
                "cricket": "Cricket", "mma": "MMA & Boxing", "olympics": "Olympics", "volleyball": "Volleyball",
                "motor": "Motorsports", "tennis": "Tennis", "golf": "Golf", "winter": "Winter Sports", "college": "College Sports"}
 NAV = [("NFL", "nfl"), ("College Football", "cfb"), ("NBA", "nba"), ("College Hoops", "cbb"), ("MLB", "mlb"),
-       ("NHL", "nhl"), ("Soccer", "soccer"), ("Golf", "golf"), ("Tennis", "tennis"), ("Motorsports", "motor"), ("Business", "business"), ("More", "more")]
+       ("NHL", "nhl"), ("Soccer", "soccer"), ("Golf", "golf"), ("Tennis", "tennis"), ("Motorsports", "motor"), ("Women's", "women"), ("Business", "business"), ("More", "more")]
 PAGE_TITLES = {k: n for n, k in NAV}
 CLOCKS_L = [("LA", "America/Los_Angeles"), ("CHI", "America/Chicago"), ("NYC", "America/New_York"), ("LON", "Europe/London")]
 CLOCKS_R = [("PAR", "Europe/Paris"), ("MOW", "Europe/Moscow"), ("TYO", "Asia/Tokyo"), ("MEL", "Australia/Melbourne")]
@@ -286,7 +286,7 @@ def render_about(cfg, stats, now, css="", js="", nfeeds=0, outlets=None):
 <h3>How stories are ranked</h3>
 <p>A story ranks higher when more independent outlets carry it and when it is recent. Outlets that run the same wire or syndicated copy (AP and the papers that reprint it, or a newspaper chain's local sites) count as one voice, not many.</p>
 <p><b>What the ranking measures:</b> how widely a story is being covered right now. It does <b>not</b> measure how important a story is, and it can be wrong. A story broken by three local papers will rank below a transaction that 30 national sites repeat, even if the local story matters more to you. The Business box and the sport pages exist so that smaller stories are not buried by the biggest ones.</p>
-<p>Women's and men's sports go through the same ranking with no boost or penalty. Because fewer outlets cover women's sports, we check regularly that good stories are still reaching the page.</p>
+<p>Women's and men's sports go through the same ranking with no boost or penalty. Because fewer outlets cover women's sports, a Women's tab collects every women's story that two or more outlets are carrying, so none gets buried in the general sports pages.</p>
 <h3>What we leave out</h3>
 <p>Betting and odds content, fantasy advice, game previews and live blogs, stat and team landing pages, non-sports news, and headlines with profanity or personal insults. A small "Beyond the Game" box appears only when several independent outlets report a story that crosses into sports.</p>
 <h3>Where the outlets come from</h3>
