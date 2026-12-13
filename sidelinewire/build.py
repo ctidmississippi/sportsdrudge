@@ -24,6 +24,7 @@ HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\
 LOCALLIST = re.compile(r"(\b(?:named|names|earns?|earned|selected|picked|honou?red|tabbed)\b.{0,40}\b(?:all[- ][a-z0-9&]+|first|second|third)[- ](?:team|conference)\b|\ball[- ][a-z0-9&]+ (?:first|second|third) team\b|\b(?:first|second|third)[- ]team all[- ]|\bhonorable mention\b|\b(?:player|athlete|rookie|freshman|goalie|goaltender|defenseman|pitcher) of the (?:week|month)\b|\bweekly (?:honors|awards)\b|\b(?:prep|high school|hs)\s+(?:girls|boys)\b|\b(?:girls|boys)['’]?\s+(?:wrestling|basketball|volleyball|soccer|swimming|bowling|track|cross country|lacrosse|hockey)\b|\ball[- ](?:area|conference|league|county|district|region|state|metro|city)\b|\bplayer of the year\b.*\b(?:girls|boys)\b|\b(?:ap top stories|top stories for)\b|^\s*top (?:stories|headlines)\b)", re.I)
 SCHEDREL = re.compile(r"\b(?:releases?|announces?|unveils?|reveals?|sets?|finalizes?)\b.{0,30}\b(?:\d{4}|spring|fall|winter|summer|conference|non-conference|home)\b.{0,20}\b(?:slate|schedule|schedules)\b", re.I)
 MAJORSCHED = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|premier league|world cup|masters|olympics|f1|formula|nascar|cfp|college football playoff|ncaa tournament|march madness|super bowl)\b", re.I)
+LIVEPOST = re.compile(r"[–—-]\s*live\s*$|\blive:\s|\blive (?:updates?|blog|thread|coverage)\b", re.I)
 LOWSRC = re.compile(r"nfhs", re.I)
 WORLDCUP = re.compile(r"\bworld cup\b", re.I)
 NOTWC = re.compile(r"\b(ski|skiing|alpine|biathlon|luge|bobsled|skeleton|snowboard|cricket|rugby|speed skating|cross[- ]country|ski jump|freestyle|nordic|curling|t20|odi)\b", re.I)
@@ -369,7 +370,7 @@ def main():
 
     before = len(items)
     raw_items = list(items)
-    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LIVEPOST.search(i["title"]) and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
     items = [i for i in base if not offtopic(i["title"])]
     beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]
     print(f"filtered {before - len(items)} promo/betting items", file=sys.stderr)
@@ -522,7 +523,7 @@ def main():
             if c["n"] < 15: continue
             e = next((e for e in state if _match(c, e["title"])), None)
             if e: e["last_big"] = nowt; e["peak_n"] = max(e.get("peak_n", 0), c["n"])
-            else: state.append({"title": c["rep"]["title"], "first": nowt, "last_big": nowt, "peak_n": c["n"]})
+            else: state.append({"title": c["rep"]["title"], "first": nowt, "last_big": nowt, "peak_n": c["n"], "link": c["rep"]["link"], "text": clean_title(c["rep"]["title"], 90), "sport": c["sport"]})
         picked = []
         try: pins = json.loads((ROOT / "assets" / "pins.json").read_text())
         except Exception: pins = []
@@ -532,11 +533,24 @@ def main():
             pool = [c for c in clusters if c["sport"] != "media" and id(c) not in used and (rx.search(c["rep"]["title"]) or any(rx.search(i["title"]) for i in c["items"][:8]))]
             best = max(pool, key=lambda c: c["n"], default=None)
             if best and best["n"] >= 3 and best not in picked: picked.append(best)
+        def _static(text, link_, sport="other"):
+            return {"link": link_, "text": text, "cluster": [], "n": 0, "sport": sport, "hot": False, "newest": None, "niche": None, "img": None, "imgs": [], "img_src": {}, "dek": "", "badge": "", "flag": ""}
+        statics = []
+        for p_ in pins:
+            if p_.get("until", "9999") < now.strftime("%Y-%m-%d") or not p_.get("link") or not p_.get("title"): continue
+            rx = re.compile(p_["match"], re.I)
+            if not any(rx.search(c["rep"]["title"]) for c in picked) and not any(rx.search(i["title"]) for c in clusters for i in c["items"][:3]):
+                statics.append(_static(p_["title"], p_["link"], p_.get("sport", "other")))
         for e in sorted(state, key=lambda e: -e.get("peak_n", 0)):
+            if nowt - e.get("first", nowt) < 8 * 3600: continue
+            if any(_match(c, e["title"]) for c in cands): continue
             c = next((c for c in clusters if c["sport"] != "media" and _match(c, e["title"]) and c["n"] >= 4 and id(c) not in used and c not in cands), None)
             if c and c not in picked: picked.append(c)
+            elif not c and e.get("link") and e.get("text") and not any(x["link"] == e["link"] for x in statics) and len(statics) + len(picked) < 4:
+                statics.append(_static(e["text"], e["link"], e.get("sport", "other")))
         for c in picked[:4]:
             still_items.append(mk(c, 90)); used.add(id(c))
+        still_items.extend(statics[: max(0, 4 - len(still_items))])
         (Path(args.out).parent / "bigstories.json").write_text(json.dumps(state))
     except Exception as ex_:
         print("still-big step skipped:", ex_, file=sys.stderr)

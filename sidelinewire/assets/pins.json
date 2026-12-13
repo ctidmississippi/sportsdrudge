@@ -1,7 +1,9 @@
 [
  {
-  "match": "women'?s world cup.*draw|draw.*women'?s world cup",
+  "match": "women'?s world cup.*draw|draw.*women'?s world cup|uswnt.*(sweden|group h)",
   "until": "2026-12-16",
-  "note": "Women's World Cup draw"
+  "title": "Women's World Cup draw: USWNT gets Sweden again, Canada meets Italy",
+  "link": "https://www.thescore.com/news/3679971/womens-world-cup-draw-uswnt-gets-sweden-again-canada-meets-italy",
+  "sport": "soccer"
  }
 ]
