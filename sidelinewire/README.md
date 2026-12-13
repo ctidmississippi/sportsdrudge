@@ -35,3 +35,15 @@ After that it refreshes by itself every day at 11:00 UTC. Edit the `cron` line i
 - The Athletic feed may work without a login (headlines only). If it doesn't, drop it.
 - X has no free feed, so it is not included.
 - Headlines link to the original outlets. Hover one to see which outlets ran the story.
+
+## Still big (stories that keep a line near the top)
+
+A "Still big" line sits just under the section menu, the way Drudge keeps a lead story up for a few days.
+Up to four stories go there:
+
+* **Pins**, from `assets/pins.json`. Each pin has a `match` pattern (a regular expression checked against story
+  titles), an `until` date (the last day it shows, YYYY-MM-DD, Central), and a `title`, `link` and `sport` for the line
+  itself. A pin always keeps its line until that date, unless the same story is already one of the lead stories on the
+  page. If a current story matches the pattern, the line links to it; otherwise it uses the pin's own title and link.
+* **Automatic entries**: stories covered by 15 or more outlets in the last 72 hours that have dropped out of the leads.
+  They are remembered in `bigstories.json` on the live site.

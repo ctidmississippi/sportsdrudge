@@ -539,8 +539,10 @@ def main():
         for p_ in pins:
             if p_.get("until", "9999") < now.strftime("%Y-%m-%d") or not p_.get("link") or not p_.get("title"): continue
             rx = re.compile(p_["match"], re.I)
-            if not any(rx.search(c["rep"]["title"]) for c in picked) and not any(rx.search(i["title"]) for c in clusters for i in c["items"][:3]):
-                statics.append(_static(p_["title"], p_["link"], p_.get("sport", "other")))
+            # a pin always keeps its line, unless the story is already up top or was picked above
+            shown = [c for c in clusters if id(c) in used or c in picked]
+            if not any(rx.search(c["rep"]["title"]) or any(rx.search(i["title"]) for i in c["items"][:3]) for c in shown):
+                statics.append(dict(_static(p_["title"], p_["link"], p_.get("sport", "other")), pinned=True))
         for e in sorted(state, key=lambda e: -e.get("peak_n", 0)):
             if nowt - e.get("first", nowt) < 8 * 3600: continue
             if any(_match(c, e["title"]) for c in cands): continue
@@ -548,8 +550,10 @@ def main():
             if c and c not in picked: picked.append(c)
             elif not c and e.get("link") and e.get("text") and not any(x["link"] == e["link"] for x in statics) and len(statics) + len(picked) < 4:
                 statics.append(_static(e["text"], e["link"], e.get("sport", "other")))
-        for c in picked[:4]:
+        pinned_n = sum(1 for x in statics if x.get("pinned"))
+        for c in picked[: max(0, 4 - pinned_n)]:
             still_items.append(mk(c, 90)); used.add(id(c))
+        statics.sort(key=lambda x: not x.get("pinned"))
         still_items.extend(statics[: max(0, 4 - len(still_items))])
         (Path(args.out).parent / "bigstories.json").write_text(json.dumps(state))
     except Exception as ex_:
