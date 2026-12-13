@@ -1,0 +1,7 @@
+[
+ {
+  "match": "women'?s world cup.*draw|draw.*women'?s world cup",
+  "until": "2026-12-16",
+  "note": "Women's World Cup draw"
+ }
+]

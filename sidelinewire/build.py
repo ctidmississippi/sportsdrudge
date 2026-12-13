@@ -450,7 +450,7 @@ def main():
     for b_ in (cfg.get("site_url", "").rstrip("/"), os.environ.get("HISTORY_FALLBACK", "").rstrip("/")):
         if not b_: continue
         try:
-            with urllib.request.urlopen(f"{b_}/leads.json?{int(now.timestamp())}", timeout=15) as r_:
+            with urllib.request.urlopen(f"{b_}/sticky.json?{int(now.timestamp())}", timeout=15) as r_:
                 prev_leads = json.loads(r_.read().decode("utf-8")).get("titles", []); break
         except Exception:
             continue
@@ -500,8 +500,48 @@ def main():
             for u_, s_ in m_.get("img_src", {}).items():
                 if m_["img"] == u_ or m_["img"] == re.sub(r"/standard/\d+/", "/standard/976/", u_):
                     m_["img_credit"] = s_; break
+    # "Still big": stories that were huge in the last 72h and are still being covered, plus manual pins (assets/pins.json)
+    def _prev_json(name, default):
+        for b_ in (cfg.get("site_url", "").rstrip("/"), os.environ.get("HISTORY_FALLBACK", "").rstrip("/")):
+            if not b_: continue
+            try:
+                with urllib.request.urlopen(f"{b_}/{name}?{int(now.timestamp())}", timeout=15) as r_:
+                    return json.loads(r_.read().decode("utf-8"))
+            except Exception:
+                continue
+        return default
+    still_items = []
     try:
-        (Path(args.out).parent / "leads.json").write_text(json.dumps({"titles": [c["rep"]["title"] for c in top_clusters[:2]]}))
+        nowt = int(now.timestamp())
+        def _match(c, title):
+            tk = norm_tokens(title)
+            return sim(norm_tokens(c["rep"]["title"]), tk) >= 0.5 or any(sim(norm_tokens(i["title"]), tk) >= 0.6 for i in c["items"][:12])
+        cands = sorted([c for c in clusters if c["sport"] != "media"], key=lambda c: -c["score"])[:8]
+        state = [e for e in _prev_json("bigstories.json", []) if isinstance(e, dict) and nowt - e.get("last_big", 0) < 72 * 3600]
+        for c in cands:
+            if c["n"] < 15: continue
+            e = next((e for e in state if _match(c, e["title"])), None)
+            if e: e["last_big"] = nowt; e["peak_n"] = max(e.get("peak_n", 0), c["n"])
+            else: state.append({"title": c["rep"]["title"], "first": nowt, "last_big": nowt, "peak_n": c["n"]})
+        picked = []
+        try: pins = json.loads((ROOT / "assets" / "pins.json").read_text())
+        except Exception: pins = []
+        for p_ in pins:
+            if p_.get("until", "9999") < now.strftime("%Y-%m-%d"): continue
+            rx = re.compile(p_["match"], re.I)
+            pool = [c for c in clusters if c["sport"] != "media" and id(c) not in used and (rx.search(c["rep"]["title"]) or any(rx.search(i["title"]) for i in c["items"][:8]))]
+            best = max(pool, key=lambda c: c["n"], default=None)
+            if best and best["n"] >= 3 and best not in picked: picked.append(best)
+        for e in sorted(state, key=lambda e: -e.get("peak_n", 0)):
+            c = next((c for c in clusters if c["sport"] != "media" and _match(c, e["title"]) and c["n"] >= 4 and id(c) not in used and c not in cands), None)
+            if c and c not in picked: picked.append(c)
+        for c in picked[:4]:
+            still_items.append(mk(c, 90)); used.add(id(c))
+        (Path(args.out).parent / "bigstories.json").write_text(json.dumps(state))
+    except Exception as ex_:
+        print("still-big step skipped:", ex_, file=sys.stderr)
+    try:
+        (Path(args.out).parent / "sticky.json").write_text(json.dumps({"titles": [c["rep"]["title"] for c in top_clusters[:2]]}))
     except Exception:
         pass
     rest = [c for c in clusters if id(c) not in used]
@@ -584,7 +624,7 @@ def main():
     jsf = ROOT / "ticker.js"
     js = jsf.read_text() if jsf.exists() else ""
     stats = {"ok": ok, "total": len(report), "clusters": len(clusters)}
-    page = pages.render_index(cfg, cols, lead, top, topleft, stats, now, lead_img, media, beyond, css, js)
+    page = pages.render_index(cfg, cols, lead, top, topleft, stats, now, lead_img, media, beyond, css, js, still_items)
     out = Path(args.out); out.parent.mkdir(parents=True, exist_ok=True); out.write_text(page)
     flt = {k: (lambda c, k=k: c["sport"] == k) for k in ("nfl", "cfb", "nba", "cbb", "mlb", "nhl", "soccer")}
     for k in ("golf", "tennis", "motor"): flt[k] = (lambda c, k=k: c["sport"] == "other" and niche(c) == k)

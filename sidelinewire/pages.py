@@ -211,8 +211,9 @@ def how_box(lead, show=3, cap=15):
     return f'<style>{HOW_CSS}</style><div class="how"><div class="hl">The Row: how each outlet is telling it <span>{len(rows)} of {lead["n"]} outlets</span></div>{"".join(row(i) for i in rows[:show])}{more}</div>'
 
 
-def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=None, beyond=None, css="", js=""):
+def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=None, beyond=None, css="", js="", still=None):
     nowts = int(now.timestamp())
+    stillhtml = ('<div class="still"><b>Still big</b>' + ''.join(f'<span>{link(i)}</span>' for i in still) + '</div>') if still else ""
     glance = "\n".join(f'<li><div>{link(i)}<small>{meta(i, nowts)}</small></div></li>' for i in topleft)
     credit = f'<div class="credit">{E(cfg["lead_credit"])}</div>' if cfg.get("lead_credit") else ""
     h0 = big[0] if big else None
@@ -240,7 +241,7 @@ def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=N
     if beyond:
         beyondhtml = '<div class="beyond"><span class="tag">Beyond the Game</span>' + "".join(f'<div class="bi">{link(i)}<small>{meta(i, nowts)}</small></div>' for i in beyond[:2]) + "</div>"
     colhtml = "".join(f'<div class="cc">{"".join(item(it, nowts, big=(k < 6)) for k, it in enumerate(col))}</div>' for col in cols)
-    body = f"""<main class="grid">
+    body = f"""{stillhtml}<main class="grid">
 <section><h2 class="glance">The Day<br>at a Glance</h2><div class="upd"><i></i> Updated {now.astimezone(timezone(timedelta(hours=cfg.get("utc_offset", -6)))).strftime("%-I:%M %p")} CT</div><ol class="g">{glance}</ol></section>
 <section class="leadc">{leadhtml}</section>
 <section class="side">{sidehtml}{mediahtml}</section>
