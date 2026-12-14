@@ -197,6 +197,10 @@ def url_sport(link):
     if m: return m.group(1)
     return None
 
+def names_sport(i, k):
+    t = i["title"].lower()
+    return bool(re.search(dict(KW).get(k, r"(?!)"), t) or (k in CTX and re.search(CTX[k], t)) or url_sport(i.get("link")) == k)
+
 def classify(it):
     c = _classify(it)
     u = url_sport(it.get("link"))
@@ -419,10 +423,7 @@ def main():
         it["sport"] = classify(it)
     items = [i for i in items if not (i["sport"] == "other" and HARDNEWS.search(i["title"]) and not SPORTWORD.search(i["title"]))]
     # Google News searches for a league return stray world news and columns; keep only those that name the sport or a team
-    def own_sport(i):
-        t = i["title"].lower()
-        return bool(re.search(dict(KW).get(i["tag"], r"(?!)"), t) or (i["tag"] in CTX and re.search(CTX[i["tag"]], t)))
-    items = [i for i in items if not (i.get("gn") and i["tag"] in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "soccer") and not SPORTWORD.search(i["title"]) and not own_sport(i))]
+    items = [i for i in items if not (i.get("gn") and i["tag"] in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "soccer") and i["sport"] == i["tag"] and not names_sport(i, i["tag"]))]
     # site searches like "site:paper.com sports" also return the paper's general news; keep only headlines that name a sport
     items = [i for i in items if not (i.get("gn") and i["tag"] in ("general", "other") and i["sport"] == "other" and not SPORTWORD.search(i["title"]))]
     items = [i for i in items if not re.match(r"\s*([-–—|:]|title:)", i["title"], re.I) and not re.search(r"\ball articles\b", i["title"], re.I)]
@@ -431,11 +432,11 @@ def main():
         c["score"] = score(c, now, cfg.get("half_life_hours", 14))
         r = rep(c); c["rep"] = r
         sp = [i["sport"] for i in c["items"]]
-        rs = classify(r)
-        c["sport"] = max(set(sp), key=lambda k: (sp.count(k), k == rs))  # ties go to the shown headline's sport
-        named = [x for x in sp if x not in ("other", "media")]
-        if c["sport"] == "other" and named and len(named) * 4 >= len(sp):
-            c["sport"] = max(set(named), key=named.count)  # general feeds say "other"; a real sport from a quarter of the group wins
+        c["sport"] = max(set(sp), key=sp.count)
+        # sports the headline itself names (keywords, context words or the outlet's section), not just the feed it came from
+        conf = [i["sport"] for i in c["items"] if i["sport"] not in ("other", "media") and names_sport(i, i["sport"])]
+        if conf and (c["sport"] not in conf if c["sport"] != "other" else len(conf) * 4 >= len(sp)):
+            c["sport"] = max(set(conf), key=conf.count)
         if c["sport"] == "cfb" and any(i["sport"] == "cbb" for i in c["items"]) and not any(GRIDIRON.search(i["title"].lower()) for i in c["items"]):
             c["sport"] = "cbb"  # a basketball feed in the group and no football words anywhere
         c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
