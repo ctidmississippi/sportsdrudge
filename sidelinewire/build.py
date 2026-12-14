@@ -171,7 +171,7 @@ NICHE = [
  ("mma", r"\bufc\b|\bmma\b|boxing|boxer|title fight|heavyweight|tyson fury|anthony joshua|usyk|canelo|terence crawford|naoya inoue|claressa shields|jake paul|frank warren|eddie hearn|matchroom"),
  ("olympics", r"olympic|\bioc\b"),
  ("volleyball", r"volleyball"),
- ("motor", r"\bf1\b|formula 1|formula one|nascar|indycar|motogp|grand prix|ferrari|red bull racing|aston martin f1|mclaren"),
+ ("motor", r"\bf1\b|formula 1|formula one|nascar|indycar|motogp|(?<!rolex )grand prix(?! final)|ferrari|red bull racing|aston martin f1|mclaren"),
  ("tennis", r"tennis|\batp\b|\bwta\b|grand slam|australian open|wimbledon|roland garros|french open|davis cup|billie jean king cup|united cup"),
  ("golf", r"\bgolf|\bpga\b|\blpga\b|\bthe masters\b|\bmasters (?:field|invit\w*|berth)|\b20\d\d masters\b|\bq-school\b|\bryder cup\b"),
  ("winter", r"skiing|biathlon|figure skating|speed skating|curling"),
@@ -238,7 +238,17 @@ def classify(it):
     c = _classify(it)
     u = url_sport(it.get("link"))
     if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "other") and (u in ("cfb", "cbb") or not title_names(it["title"], c)): return u  # a college section in the link is the outlet's own word
+    # a league feed's story filed in another section of the outlet (TSN's hockey feed carrying /ncaa/ or /motorsports/ pieces)
+    sec = re.match(r"/([a-z0-9-]+)/", re.sub(r"^https?://[^/]+", "", (it.get("link") or "").lower()))
+    sf = OTHERSEC.get(sec.group(1)) if sec else None
+    if sf and c == it.get("tag") and c in ("mlb", "nba", "nhl", "nfl", "soccer") and sf != c and not title_names(it["title"], c):
+        return _classify(dict(it, tag="general"))
     return c
+
+OTHERSEC = {"ncaa": "ncaa", "ncaaf": "ncaa", "ncaab": "ncaa", "college": "ncaa", "college-sports": "ncaa", "motorsports": "other", "auto-racing": "other",
+            "indycar": "other", "nascar": "other", "f1": "other", "formula-1": "other", "golf": "other", "tennis": "other", "soccer": "soccer",
+            "mma": "other", "boxing": "other", "olympics": "other", "cfl": "other", "rugby": "other", "cricket": "other", "cycling": "other",
+            "figure-skating": "other", "curling": "other", "skiing": "other"}
 
 # nicknames only one league uses, so a headline naming one is about that league whatever feed carried it
 UNIQUE = {"nfl": {"packers", "patriots", "49ers", "ravens", "bengals", "steelers", "seahawks", "commanders", "texans", "colts", "titans", "jaguars", "broncos", "raiders", "chargers", "buccaneers", "vikings", "browns", "bills", "quarterback", "touchdown", "super bowl"},
@@ -252,7 +262,7 @@ def _classify(it):
     base = it["tag"]
     if base in ("media",): return "media"
     if "volleyball" in t: return "other"
-    if re.search(r"\brugby\b|all blacks?\b|springboks|wallabies|six nations|\bcricket\b|\bt20\b|\bipl\b|\bdarts\b", t) and not re.search(r"\b(nfl|nba|nhl|mlb)\b", t): return "other"
+    if re.search(r"\brugby\b|all blacks?\b|springboks|wallabies|six nations|\bcricket\b|\bt20\b|\bipl\b|\bpsl\b|big bash|(?:afghanistan|indian|bangladesh|lanka) premier league|pakistan super league|\bdarts\b", t) and not re.search(r"\b(nfl|nba|nhl|mlb)\b", t): return "other"
     # a golf, tennis, cycling or fight outlet's own headline is about its sport ("birdie on No. 14" is a hole, not a ranking)
     if base in ("other", "general") and re.search(SRC_HINT[1][1], (it.get("source") or "").lower()) and not re.search(r"\b(nfl|nba|nhl|mlb|ncaa|college football)\b", t): return "other"
     if re.search(r"signing day|recruiting class|class of 20\d\d|transfer portal|national letter of intent|\bcommits? to\b", t) and not re.search(r"\b(nba|nfl|nhl|mlb)\b", t):
@@ -267,6 +277,9 @@ def _classify(it):
     if len(hits) > 1:
         # team nicknames shared by leagues (Jets, Giants, Rangers...): the feed's own tag, then sport context words
         if base in hits: return base
+        # a nickname only one of the leagues uses settles it (Kings and Flyers: the Flyers are hockey, so these Kings are too)
+        uq = [k for k in hits if set(re.findall(dict(KW)[k], t)) & UNIQUE.get(k, set())]
+        if len(uq) == 1: return uq[0]
         ctx = [k for k in hits if k in CTX and re.search(CTX[k], t)]
         if len(ctx) == 1: return ctx[0]
         cnt = {k: len(set(re.findall(dict(KW)[k], t))) for k in hits}
@@ -327,6 +340,8 @@ def set_idf(items):
     IDF[""] = math.log((n + 1) / 0.5)
 
 SEED_MIN = 0.2
+SPORTFAM = {"nfl": "football", "cfb": "football", "nba": "hoops", "cbb": "hoops", "nhl": "hockey", "mlb": "baseball", "soccer": "soccer"}
+
 def cluster(items, thresh):
     clusters = []
     for it in sorted(items, key=lambda x: -x["w"]):
@@ -337,6 +352,8 @@ def cluster(items, thresh):
             # past a few headlines, a loose match must also resemble the group's lead headline,
             # so a chain of near-matches can't drift onto another story
             if s < 0.8 and len(c["items"]) >= 3 and sim(tk, c["items"][0]["_tk"]) < SEED_MIN: continue
+            # headlines about two different sports ("five key stories", "trade landing spots") only join on a near-exact match
+            if s < 0.8 and SPORTFAM.get(it.get("sport")) and SPORTFAM.get(c["items"][0].get("sport")) and SPORTFAM[it["sport"]] != SPORTFAM[c["items"][0]["sport"]]: continue
             if s > bs: best, bs = c, s
         if best and bs >= thresh:
             best["items"].append(it)
@@ -628,6 +645,10 @@ def main():
             c["sport"] = "other"
         if c["sport"] == "cfb" and any(i["sport"] == "cbb" for i in c["items"]) and not any(GRIDIRON.search(i["title"].lower()) for i in c["items"]):
             c["sport"] = "cbb"  # a basketball feed in the group and no football words anywhere
+        if c["sport"] not in ("other", "media") and r["sport"] != c["sport"]:
+            # lead with a headline about the group's own sport, not a stray rugby list in a hockey group
+            same = [i for i in c["items"] if i["sport"] == c["sport"]]
+            if same: c["rep"] = rep(dict(c, items=same))
         c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
     # one game's recaps split into several groups when outlets word them differently: merge groups that name the same two teams
     by_game, gone = {}, set()
