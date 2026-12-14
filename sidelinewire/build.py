@@ -24,7 +24,7 @@ HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\
 LOCALLIST = re.compile(r"(\ball-(?:parish|district|area|county|metro|region)\b|\b(?:named|names|earns?|earned|selected|picked|honou?red|tabbed)\b.{0,40}\b(?:all[- ][a-z0-9&]+|first|second|third)[- ](?:team|conference)\b|\ball[- ][a-z0-9&]+ (?:first|second|third) team\b|\b(?:first|second|third)[- ]team all[- ]|\bhonorable mention\b|\b(?:player|athlete|rookie|freshman|goalie|goaltender|defenseman|pitcher) of the (?:week|month)\b|\bweekly (?:honors|awards)\b|\b(?:prep|high school|hs)\s+(?:girls|boys)\b|\b(?:girls|boys)['’]?\s+(?:wrestling|basketball|volleyball|soccer|swimming|bowling|track|cross country|lacrosse|hockey)\b|\ball[- ](?:area|conference|league|county|district|region|state|metro|city)\b|\bplayer of the year\b.*\b(?:girls|boys)\b|\b(?:ap top stories|top stories for)\b|^\s*top (?:stories|headlines)\b)", re.I)
 SCHEDREL = re.compile(r"\b(?:releases?|announces?|unveils?|reveals?|sets?|finalizes?)\b.{0,30}\b(?:\d{4}|spring|fall|winter|summer|conference|non-conference|home)\b.{0,20}\b(?:slate|schedule|schedules)\b", re.I)
 MAJORSCHED = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|premier league|world cup|masters|olympics|f1|formula|nascar|cfp|college football playoff|ncaa tournament|march madness|super bowl)\b", re.I)
-LIVEPOST = re.compile(r"[–—-]\s*live\s*$|\blive:\s|\blive (?:updates?|blog|thread|coverage|q ?& ?a|chat|reaction|commentary|text)\b|\bas it happened\b|\blive results\b|\btop performers\b", re.I)
+LIVEPOST = re.compile(r"[–—-]\s*live\s*$|\blive:\s|\blive (?:updates?|blog|thread|coverage|q ?& ?a|chat|reaction|commentary|text)\b|\bas it happened\b|\blive (?:results|tracker|scores?|game tracker)\b|\bgame tracker\b|\btop performers\b", re.I)
 GOSSIP = re.compile(r"\b(baby bump|red carpet|celeb(?:rity)?[- ]packed|outfit|prada|gucci|met gala|wedding dress|engagement ring|bikini)\b|/athlete-lifestyle/|/highschool|/high-school|/preps?/", re.I)
 LIVEURL = re.compile(r"/live/|/liveblog|live-blog|-live-updates|/live-(?:updates|coverage|reaction)", re.I)
 LOWSRC = re.compile(r"nfhs", re.I)
@@ -166,12 +166,12 @@ NICHE = [
  ("swim", r"swimming|swimmer|aquatics|\bdiving\b"),
  ("gym", r"gymnast"),
  ("cycling", r"cycling|tour de france|cyclist"),
- ("rugby", r"rugby"),
+ ("rugby", r"rugby|springboks|all blacks?\b|wallabies|six nations|super rugby|rassie erasmus"),
  ("cricket", r"cricket|the ashes|\bipl\b"),
- ("mma", r"\bufc\b|\bmma\b|boxing|title fight"),
+ ("mma", r"\bufc\b|\bmma\b|boxing|boxer|title fight|heavyweight|tyson fury|anthony joshua|usyk|canelo|terence crawford|naoya inoue|claressa shields|jake paul|frank warren|eddie hearn|matchroom"),
  ("olympics", r"olympic|\bioc\b"),
  ("volleyball", r"volleyball"),
- ("motor", r"\bf1\b|formula 1|nascar|indycar|motogp"),
+ ("motor", r"\bf1\b|formula 1|formula one|nascar|indycar|motogp|grand prix|ferrari|red bull racing|aston martin f1|mclaren"),
  ("tennis", r"tennis|\batp\b|\bwta\b|grand slam|australian open|wimbledon|roland garros|french open|davis cup|billie jean king cup|united cup"),
  ("golf", r"\bgolf|\bpga\b|\blpga\b|\bthe masters\b|\bmasters (?:field|invit\w*|berth)|\b20\d\d masters\b|\bq-school\b|\bryder cup\b"),
  ("winter", r"skiing|biathlon|figure skating|speed skating|curling"),
@@ -245,13 +245,16 @@ UNIQUE = {"nfl": {"packers", "patriots", "49ers", "ravens", "bengals", "steelers
           "nhl": {"maple leafs", "canadiens", "oilers", "canucks", "golden knights", "kraken", "blackhawks", "red wings", "islanders", "penguins", "flyers", "sabres", "blue jackets", "stanley cup", "hockey"},
           "nba": {"lakers", "celtics", "knicks", "bucks", "nuggets", "clippers", "mavericks", "pistons", "cavaliers", "pacers", "raptors", "grizzlies", "pelicans", "timberwolves", "76ers", "sixers", "wnba", "indiana fever", "caitlin clark"},
           "mlb": {"yankees", "dodgers", "mets", "red sox", "cubs", "astros", "padres", "phillies", "orioles", "blue jays", "mariners", "brewers", "rockies", "diamondbacks", "marlins", "white sox", "world series"}}
-SRC_HINT = [("nhl", r"hockey|\bnhl\b"), ("other", r"cycling|velo|aquatics|swimming|tennis|golf|motorsport|mma|ufc|boxing|sherdog")]
+SRC_HINT = [("nhl", r"hockey|\bnhl\b"), ("other", r"cycling|velo|aquatics|swimming|tennis|golf|\bpga\b|\blpga\b|dp world tour|\batp\b|\bwta\b|motorsport|formula 1|\bmma\b|ufc|boxing|sherdog|darts|cricket|rugby")]
 
 def _classify(it):
     t = it["title"].lower().replace("’", "'").replace("‘", "'")
     base = it["tag"]
     if base in ("media",): return "media"
     if "volleyball" in t: return "other"
+    if re.search(r"\brugby\b|all blacks?\b|springboks|wallabies|six nations|\bcricket\b|\bt20\b|\bipl\b|\bdarts\b", t) and not re.search(r"\b(nfl|nba|nhl|mlb)\b", t): return "other"
+    # a golf, tennis, cycling or fight outlet's own headline is about its sport ("birdie on No. 14" is a hole, not a ranking)
+    if base in ("other", "general") and re.search(SRC_HINT[1][1], (it.get("source") or "").lower()) and not re.search(r"\b(nfl|nba|nhl|mlb|ncaa|college football)\b", t): return "other"
     if re.search(r"signing day|recruiting class|class of 20\d\d|transfer portal|national letter of intent|\bcommits? to\b", t) and not re.search(r"\b(nba|nfl|nhl|mlb)\b", t):
         return "cbb" if re.search(r"basketball|hoops", t) else "cfb"
     hits = [k for k, pat in KW if not (k == "other" and "nba cup" in t) and re.search(pat, t)]
@@ -292,17 +295,38 @@ def norm_tokens(title):
     t = re.sub(r"'s\b|'(?=\s|$)", "", t)
     return {w for w in t.split() if w not in STOP and len(w) > 1}
 
+IDF = {}  # word -> rarity across today's headlines, filled before clustering
+def _w(t): return IDF.get(t, IDF.get("", 1.0))
 def sim(a, b):
-    """Similarity of two token sets. Merges on high overall overlap, or on
-    several shared distinctive tokens (handles very different phrasing)."""
+    """Similarity of two token sets, with rare words (names, places) counting for more than
+    common ones (first, half, season, transfer, portal), so two different stories that share
+    only stock phrasing don't merge. Merges on high overall overlap, or on several shared
+    distinctive tokens (handles very different phrasing)."""
     if not a or not b: return 0.0
-    i = len(a & b)
-    j = i / len(a | b)
-    oc = i / min(len(a), len(b))
+    sh = a & b
+    i = len(sh)
+    if IDF:
+        ws, wa, wb = sum(map(_w, sh)), sum(map(_w, a)), sum(map(_w, b))
+        j = ws / (wa + wb - ws)
+        oc = ws / min(wa, wb)
+    else:
+        j = i / len(a | b)
+        oc = i / min(len(a), len(b))
     s = j * 0.5 + oc * 0.5
+    if IDF: i = sum(1 for t in sh if _w(t) >= 3.5)  # only distinctive shared words count toward the boost
     if (i >= 3 and oc >= 0.45) or (i >= 4 and oc >= 0.4): s = max(s, 0.6)
     return s
 
+def set_idf(items):
+    df = {}
+    for it in items:
+        for t in norm_tokens(it["title"]): df[t] = df.get(t, 0) + 1
+    n = max(len(items), 1)
+    IDF.clear()
+    IDF.update({t: math.log((n + 1) / (c + 0.5)) for t, c in df.items()})
+    IDF[""] = math.log((n + 1) / 0.5)
+
+SEED_MIN = 0.2
 def cluster(items, thresh):
     clusters = []
     for it in sorted(items, key=lambda x: -x["w"]):
@@ -310,6 +334,9 @@ def cluster(items, thresh):
         best, bs = None, 0
         for c in clusters:
             s = max(sim(tk, m["_tk"]) for m in c["items"])
+            # past a few headlines, a loose match must also resemble the group's lead headline,
+            # so a chain of near-matches can't drift onto another story
+            if s < 0.8 and len(c["items"]) >= 3 and sim(tk, c["items"][0]["_tk"]) < SEED_MIN: continue
             if s > bs: best, bs = c, s
         if best and bs >= thresh:
             best["items"].append(it)
@@ -342,15 +369,20 @@ def score(c, now, half_life_h):
     if len(srcs) >= 8 and any(COACHMOVE.search(i["title"]) for i in c["items"]): base *= 1.25
     return base
 
+REPWEAK = re.compile(r"\b(player of the game|photos?|best of|grades?|winners,? (?:and|&) losers|overreactions?|game balls|takeaways|observations|by the numbers|what we learned|instant reaction|tracker|rumors?)\b", re.I)
 def rep(c):
     # prefer a heavy-weight source with a reasonably short title, among headlines that share words with the rest of the group
     its = c["items"]
     if len(its) >= 4:
-        toks = [norm_tokens(i["title"]) for i in its]
-        cen = [sum(sim(toks[k], toks[j]) for j in range(len(its)) if j != k) / (len(its) - 1) for k in range(len(its))]
-        cut = sorted(cen)[len(cen) // 2]
-        its = [i for i, v in zip(its, cen) if v >= cut] or its
-    return sorted(its, key=lambda i: (bool(i.get("gn")), -i["w"], len(i["title"])))[0]
+        # leave out the stragglers that share least with the rest (counting each distinct headline once)
+        uniq = list({re.sub(r"[^a-z0-9]", "", i["title"].lower()): norm_tokens(i["title"]) for i in its}.items())
+        if len(uniq) >= 4:
+            cen = {k: sum(sim(tk, t2) for k2, t2 in uniq if k2 != k) / (len(uniq) - 1) for k, tk in uniq}
+            cut = sorted(cen.values())[len(cen) // 4]
+            its = [i for i in its if cen[re.sub(r"[^a-z0-9]", "", i["title"].lower())] >= cut] or its
+    def weak(i):  # stubs and add-ons make poor headlines for a story
+        return len(i["title"].split()) < 5 or bool(REPWEAK.search(i["title"]))
+    return sorted(its, key=lambda i: (weak(i), bool(i.get("gn")), -i["w"], len(i["title"])))[0]
 
 # ---------- rendering ----------
 def clean_title(t, maxlen=110):
@@ -386,7 +418,7 @@ def gn_decode(url, timeout=10):
     host = urllib.parse.urlparse(url2).hostname or ""
     return url2 if url2.startswith("https://") and "google." not in host else None
 
-def unwrap_gn_links(outdir, prev, now, max_new=90, budget_s=150):
+def unwrap_gn_links(outdir, prev, now, max_new=220, budget_s=360):
     """Swap Google News redirect links in the written pages for the outlets' own links.
     Decoded links are cached in gnlinks.json between runs; anything not decoded keeps its Google link."""
     cache = {k: v for k, v in (prev or {}).items() if isinstance(v, dict) and now.timestamp() - v.get("t", 0) < 4 * 86400}
@@ -399,7 +431,7 @@ def unwrap_gn_links(outdir, prev, now, max_new=90, budget_s=150):
     t0, done, fails = time.time(), 0, 0
     for u in order:
         gid = re.search(r"/articles/([^?/]+)", u).group(1)
-        if gid in cache or done >= max_new or time.time() - t0 > budget_s or fails >= 5: continue
+        if gid in cache or done >= max_new or time.time() - t0 > budget_s or fails >= 15: continue
         try:
             d = gn_decode(u)
             if d: cache[gid] = {"u": d, "t": int(now.timestamp())}
@@ -571,6 +603,7 @@ def main():
     # site searches like "site:paper.com sports" also return the paper's general news; keep only headlines that name a sport
     items = [i for i in items if not (i.get("gn") and i["tag"] in ("general", "other") and i["sport"] == "other" and not SPORTWORD.search(i["title"]))]
     items = [i for i in items if not re.match(r"\s*([-–—|:]|title:)", i["title"], re.I) and not re.search(r"\ball articles\b", i["title"], re.I)]
+    set_idf(items)
     clusters = cluster(items, cfg.get("cluster_threshold", 0.55))
     for c in clusters:
         # the same wire copy reprinted by several papers is one voice, not many: keep one copy of each identical headline
@@ -590,6 +623,9 @@ def main():
         c["sport"] = max(set(sp), key=lambda s: (sp.count(s), conf.count(s), secs.count(s)))  # a tie goes to the sport the headline or the outlet's section names
         if conf and (c["sport"] not in conf if c["sport"] != "other" else len(conf) * 4 >= len(sp)):
             c["sport"] = max(set(conf), key=lambda s: (conf.count(s), secs.count(s)))
+        # one stray league tag in a group of untagged headlines (a London paper filing Kane's award under Spurs) doesn't make it that league's story
+        if c["sport"] != "other" and sum(i["sport"] not in ("other", "media") for i in c["items"]) * 4 < len(c["items"]) and not conf:
+            c["sport"] = "other"
         if c["sport"] == "cfb" and any(i["sport"] == "cbb" for i in c["items"]) and not any(GRIDIRON.search(i["title"].lower()) for i in c["items"]):
             c["sport"] = "cbb"  # a basketball feed in the group and no football words anywhere
         c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
@@ -862,8 +898,7 @@ def main():
             "women_dropped_by_filters": dropped[:40],
             "tone_dropped": tone_dropped[:40],
             "women_page": [{"title": c["rep"]["title"][:120], "sport": c["sport"], "n": c["n"], "sources": sorted({i["source"] for i in c["items"]})[:12]} for c in sorted(clusters, key=lambda c: -c["score"]) if women_page_ok(c)][:60],
-            "top_all": [{"title": c["rep"]["title"][:110], "sport": c["sport"], "n": c["n"], "score": round(c["score"], 1), "sources": sorted({i["source"] for i in c["items"]})[:25], "members": [[i["source"], i["sport"], i["title"][:100]] for i in c["items"][:30]]} for c in sorted(clusters, key=lambda c: -c["score"])[:120]],
-            "debug_items": [[i["title"], i["source"], i.get("link") or "", i.get("tag"), i.get("w"), i["date"].isoformat() if i.get("date") else None, bool(i.get("gn"))] for i in items],
+            "top_all": [{"title": c["rep"]["title"][:110], "sport": c["sport"], "n": c["n"], "score": round(c["score"], 1), "sources": sorted({i["source"] for i in c["items"]})[:25], "members": [[i["source"], i["sport"], i["title"][:100]] for i in c["items"][:int(os.environ.get("BB_MEMBERS", "15"))]]} for c in sorted(clusters, key=lambda c: -c["score"])[:60]],
             "by_sport_women": {k: sum(1 for c in wc if c["sport"] == k) for k in {c["sport"] for c in wc}},
         }
         (Path(args.out).parent / "audit.json").write_text(json.dumps(audit, indent=1))
