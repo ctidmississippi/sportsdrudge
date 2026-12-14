@@ -197,14 +197,18 @@ def url_sport(link):
     if m: return m.group(1)
     return None
 
+def title_names(t, k):
+    t = t.lower()
+    return bool(re.search(dict(KW).get(k, r"(?!)"), t) or (k in CTX and re.search(CTX[k], t)))
+
 def names_sport(i, k):
-    t = i["title"].lower()
-    return bool(re.search(dict(KW).get(k, r"(?!)"), t) or (k in CTX and re.search(CTX[k], t)) or url_sport(i.get("link")) == k)
+    # the headline or the outlet's section names sport k on its own, whatever feed carried it
+    return title_names(i["title"], k) or url_sport(i.get("link")) == k or _classify(dict(i, tag="general")) == k
 
 def classify(it):
     c = _classify(it)
     u = url_sport(it.get("link"))
-    if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "other"): return u
+    if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "other") and not title_names(it["title"], c): return u
     return c
 
 def _classify(it):
@@ -297,7 +301,7 @@ def pick_lead_image(cfg, lead):
     """A user-supplied photo whose keywords match the top story wins; otherwise
     an original sport-matched illustration. Rules live in assets/leads.json:
     [{"keywords": ["chiefs", "mahomes"], "file": "assets/leads/chiefs.jpg"}]"""
-    text = " ".join(i["title"] for i in lead.get("cluster", [])).lower() if lead.get("cluster") else lead.get("text", "").lower()
+    text = lead.get("text", "").lower()  # the headline shown, not every outlet's title (a stray "Twins" put a pitcher on an NFL lead)
     rules = ROOT / "assets" / "leads.json"
     if rules.exists():
         try:
@@ -440,7 +444,7 @@ def main():
         if c["sport"] == "cfb" and any(i["sport"] == "cbb" for i in c["items"]) and not any(GRIDIRON.search(i["title"].lower()) for i in c["items"]):
             c["sport"] = "cbb"  # a basketball feed in the group and no football words anywhere
         c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
-    clusters = [c for c in clusters if not (c["sport"] == "other" and HARDNEWS.search(c["rep"]["title"]) and not SPORTWORD.search(c["rep"]["title"]))]
+    clusters = [c for c in clusters if not (c["sport"] in ("other", "media") and HARDNEWS.search(c["rep"]["title"]) and not SPORTWORD.search(c["rep"]["title"]))]
     # A landmark event (lockout, work stoppage) is reported in hundreds of differently worded
     # headlines, so it splinters into many small clusters and decays out of the lead.
     # Detect such terms by how many independent outlets use them and lift those clusters.
