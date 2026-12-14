@@ -159,7 +159,7 @@ NICHE = [
  ("volleyball", r"volleyball"),
  ("motor", r"\bf1\b|formula 1|nascar|indycar|motogp"),
  ("tennis", r"tennis|\batp\b|\bwta\b|grand slam"),
- ("golf", r"\bgolf|\bpga\b|\blpga\b"),
+ ("golf", r"\bgolf|\bpga\b|\blpga\b|\bthe masters\b|\bmasters (?:field|invit\w*|berth)|\b20\d\d masters\b|\bq-school\b|\bryder cup\b"),
  ("winter", r"skiing|biathlon|figure skating|speed skating|curling"),
  ("college", r"lacrosse|wrestling|softball"),
 ]
@@ -229,6 +229,7 @@ def _classify(it):
         if base not in ("general", hits[0]): return base
         return hits[0]
     if re.search(r"\bfootball coach\b", t) and re.search(r"\b(state|university|college)\b", t): return "cfb"
+    if not GRIDIRON.search(t) and any(max(int(a), int(b)) >= 55 and min(int(a), int(b)) >= 35 for a, b in re.findall(r"\b(\d{2,3})-(\d{2,3})\b", t)) and re.search(r"\b(state|university|college|a&m|beats?|tops?|routs?|holds? off|rolls? past)\b", t): return "cbb"  # a 45+ to 45+ final with no league named is college hoops
     return base if base != "general" else "other"
 
 # ---------- clustering ----------
