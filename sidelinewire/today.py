@@ -123,7 +123,7 @@ def inj_map(path):
         out[tid] = [f"{n} ({s.lower()})" for _, n, s in rows[:5]]
     return out
 
-def card(ev, notable, inj=None, plabel="Probable starters", dfo=None):
+def card(ev, notable, inj=None, plabel="Probable starters", dfo=None, lg="", q=""):
     comp = (ev.get("competitions") or [{}])[0]
     cs = comp.get("competitors") or []
     home = next((c for c in cs if c.get("homeAway") == "home"), cs[0] if cs else None)
@@ -141,8 +141,9 @@ def card(ev, notable, inj=None, plabel="Probable starters", dfo=None):
     if state == "in": status = f'<b class="live">LIVE</b> {E(st.get("shortDetail", ""))}'
     elif state == "post": status = f'Final{" (" + E(st.get("shortDetail")) + ")" if "OT" in (st.get("shortDetail") or "") else ""}'
     else: status = E(when)
+    status = f'<span class="gst">{status}</span>'
     def side(c, r, n, rec):
-        sc = f'<span class="sc">{E(c.get("score"))}</span>' if state in ("in", "post") and c.get("score") not in (None, "") else ""
+        sc = f'<span class="sc">{E(c.get("score")) if state in ("in", "post") and c.get("score") not in (None, "") else ""}</span>'
         rk = f'<i>{r}</i> ' if r else ""
         return f'<div class="tm"><span>{rk}{E(n)} <small>{E(rec)}</small></span>{sc}</div>'
     bc = ", ".join(sorted({n for b in (comp.get("broadcasts") or []) for n in (b.get("names") or [])})) or ", ".join(
@@ -170,7 +171,7 @@ def card(ev, notable, inj=None, plabel="Probable starters", dfo=None):
     link = next((l.get("href") for l in (ev.get("links") or []) if "summary" in (l.get("rel") or []) or "boxscore" in (l.get("rel") or [])), "") or ""
     extra = "".join(f'<div class="gr"><b>{k}</b><span>{v}</span></div>' for k, v in rows)
     more = f'<a class="gl" href="{E(link)}" rel="noopener">Game page: ESPN</a>' if link else ""
-    return (dt or datetime.max.replace(tzinfo=CT), f'<div class="game">{side(away, ra, na, reca)}{side(home, rh, nh, rech)}<div class="gm">{meta}</div>{extra}{more}</div>')
+    return (dt or datetime.max.replace(tzinfo=CT), f'<div class="game" data-ev="{E(ev.get("id", ""))}" data-lg="{E(lg)}" data-q="{E(q)}">{side(away, ra, na, reca)}{side(home, rh, nh, rech)}<div class="gm">{meta}</div>{extra}{more}</div>')
 
 def build(now):
     d = now.astimezone(CT)
@@ -184,7 +185,7 @@ def build(now):
         cards = []
         for e in evs:
             try:
-                c_ = card(e, notable, inj, plabel, dfo if path.endswith('/nhl') else None)
+                c_ = card(e, notable, inj, plabel, dfo if path.endswith('/nhl') else None, path, q)
                 if c_: cards.append(c_)
             except Exception as ex_:
                 print("today card skipped:", head, ex_)
@@ -214,7 +215,20 @@ def render(pages, cfg, stats, now, css, js, res):
         more = f'<div class="more">Showing games with a ranked team. {hidden} other games today are on the <a href="scores.html">Scores</a> page.</div>' if hidden > 0 and head.startswith("College Hoops") else ""
         parts.append(f'<h3>{E(head)}</h3><div class="grid">{"".join(c[1] for c in cards)}</div>{more}')
     day = now.astimezone(CT).strftime("%A, %B %-d")
-    body = f'<style>{CSS}</style><article class="slate"><h2 class="pagehead">Today: {E(day)}</h2>' + (
+    built = now.astimezone(CT).strftime("%-I:%M %p CT")
+    live_js = """<script>(function(){
+var B="https://site.api.espn.com/apis/site/v2/sports/",cards=document.querySelectorAll(".game[data-ev]"),asof=document.getElementById("slate-asof");
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function ymd(){var p={};new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value;});return p.year+p.month+p.day;}
+function load(){var lgs={};cards.forEach(function(c){lgs[c.dataset.lg+"|"+c.dataset.q]=1;});
+Promise.all(Object.keys(lgs).map(function(k){var a=k.split("|");return fetch(B+a[0]+"/scoreboard?dates="+ymd()+a[1]).then(function(r){return r.json();}).then(function(j){(j.events||[]).forEach(function(ev){
+var el=document.querySelector('.game[data-ev="'+ev.id+'"][data-lg="'+a[0]+'"]');if(!el)return;var t=(ev.status&&ev.status.type)||{},c=(ev.competitions||[{}])[0],cs=c.competitors||[];
+var h=cs.filter(function(x){return x.homeAway==="home";})[0],aw=cs.filter(function(x){return x.homeAway==="away";})[0],sc=el.querySelectorAll(".tm .sc");
+if((t.state==="in"||t.state==="post")&&h&&aw&&sc.length===2){sc[0].textContent=aw.score;sc[1].textContent=h.score;}
+var st=el.querySelector(".gst");if(!st)return;if(t.state==="in")st.innerHTML='<b class="live">LIVE</b> '+esc(t.shortDetail||"");else if(t.state==="post")st.textContent="Final"+(/OT/.test(t.shortDetail||"")?" ("+t.shortDetail+")":"");});}).catch(function(){});}))
+.then(function(){if(asof)asof.textContent="Scores updated "+new Date().toLocaleTimeString("en-US",{timeZone:"America/Chicago",hour:"numeric",minute:"2-digit"})+" CT and refresh every minute.";});}
+if(cards.length){load();setInterval(load,60000);}})();</script>"""
+    body = f'<style>{CSS}</style><article class="slate"><h2 class="pagehead">Today: {E(day)}</h2><p class="more" id="slate-asof">Scores as of {E(built)}.</p>' + (
         "".join(parts) if parts else '<p class="none">No games found for today. The next update lands within the hour.</p>'
-    ) + '<p class="more">Times are Central. Matchups, records, leaders and injuries come from ESPN\'s public scoreboard feed and can lag the teams\' own reports.</p></article>'
+    ) + '<p class="more">Times are Central. Matchups, records, leaders and injuries come from ESPN\'s public scoreboard feed and can lag the teams\' own reports.</p></article>' + live_js
     return pages.shell(cfg, body, now, stats, js, css, "today", title="Today")

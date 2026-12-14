@@ -2,7 +2,7 @@
 """Fetch sports RSS/Atom feeds, cluster duplicate stories, rank, and render a
 Drudge-style front page to public/index.html. Standard library only."""
 import argparse, base64, html, json, math, os, re, sys, time
-import urllib.request, urllib.error, xml.etree.ElementTree as ET
+import urllib.request, urllib.error, urllib.parse, xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 import art, pages
 import today as todaypg
 SPAM = re.compile(r"\b(promo codes?|bonus|odds|predictions?|parlays?|best bets?|betting|sportsbook|draftkings|fanduel|bet365|caesars|prizepicks|how to watch|live stream|where to watch|tv channels?|kickoff times?|start time|fantasy|start 'em|waiver|dfs|player props|power rankings|subscriber chat|mock draft|trivia|this week in|highlights|video|pregame|postgame|post-game|game day|gameday|live blog|live (?:news )?updates?|live news|how to watch|game rewind|rewind|recap|preview|take on|taking on|what to know|everything you need|key matchups|game thread|matchup|how to follow|live updates|live blog|live coverage|live thread|scores, recaps|high school|state (?:volleyball|football|basketball|soccer) (?:championship|title)|what channel|which channel|five questions with|morning news|(?:leads?|trails?|tied with) .{0,40}\bat (?:the )?half(?:time)?|prep football|how to bet|spread|moneyline|over/under|injury report|newsletter|podcast|quiz|slideshow|gallery|news & analysis|news, scores|scores, & standings|scores & standings|scores and standings|schedule, scores|standings|game summary|scoring stats|player stats|career stats|team stats|stat leaders|game log|college football scoring|latest news|sports news|mailbag|sports on tv|open thread|game recap|box score|final score|live score|expert picks|staff picks|week \d+ picks|nfl picks)\b", re.I)
-TEAMPAGE = re.compile(r"\bnews\s*[-–—|]\s*\w+|[-–—|]\s*(?:college football|college basketball|nfl|nba|nhl|mlb|mls|soccer|football|basketball|hockey|baseball)\s*$|\bnews\s*$|\bstats\s*[-–—|]|[-–—|]\s*ncaa\w*\b|\bstats per game\b|\bstats\s*\(\d{4}\)", re.I)
+TEAMPAGE = re.compile(r"\bnews,?\s*(?:&\s*)?(?:rumors|updates|stats|scores)\b|\bnews\s*[-–—|]\s*\w+|[-–—|]\s*(?:college football|college basketball|nfl|nba|nhl|mlb|mls|soccer|football|basketball|hockey|baseball)\s*$|\bnews\s*$|\bstats\s*[-–—|]|[-–—|]\s*ncaa\w*\b|\bstats per game\b|\bstats\s*\(\d{4}\)", re.I)
 POLITICS = re.compile(r"\b(trump|biden|harris|vance|congress|senate|senator|white house|democrat|democrats|republican|republicans|supreme court|nvidia|buffett|berkshire|jensen huang|lawmakers|tariff|tariffs|stock market|wall street|federal reserve|inflation|ukraine|russia|gaza|israel(?! adesanya)|election|immigration|ceo|ai chip|bitcoin|crypto|episodes?|showrunners?|season \d+|box office|movies?|films?|album|netflix|hbo|rings of power|tv series|tv show|streaming series|black friday|cyber monday|gift guide|stock indexes|stock index|stocks|nasdaq|s&p 500|dow jones|treasury|oil prices)\b", re.I)
 CROSSOVER = re.compile(r"\b(athletes?|players?|coach(?:es)?|league|stadium|sports|olympic\w*|ncaa|nil|college sports|referees?|teams?)\b", re.I)
 DATED = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4}\s*$", re.I)
@@ -24,14 +24,15 @@ HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\
 LOCALLIST = re.compile(r"(\ball-(?:parish|district|area|county|metro|region)\b|\b(?:named|names|earns?|earned|selected|picked|honou?red|tabbed)\b.{0,40}\b(?:all[- ][a-z0-9&]+|first|second|third)[- ](?:team|conference)\b|\ball[- ][a-z0-9&]+ (?:first|second|third) team\b|\b(?:first|second|third)[- ]team all[- ]|\bhonorable mention\b|\b(?:player|athlete|rookie|freshman|goalie|goaltender|defenseman|pitcher) of the (?:week|month)\b|\bweekly (?:honors|awards)\b|\b(?:prep|high school|hs)\s+(?:girls|boys)\b|\b(?:girls|boys)['’]?\s+(?:wrestling|basketball|volleyball|soccer|swimming|bowling|track|cross country|lacrosse|hockey)\b|\ball[- ](?:area|conference|league|county|district|region|state|metro|city)\b|\bplayer of the year\b.*\b(?:girls|boys)\b|\b(?:ap top stories|top stories for)\b|^\s*top (?:stories|headlines)\b)", re.I)
 SCHEDREL = re.compile(r"\b(?:releases?|announces?|unveils?|reveals?|sets?|finalizes?)\b.{0,30}\b(?:\d{4}|spring|fall|winter|summer|conference|non-conference|home)\b.{0,20}\b(?:slate|schedule|schedules)\b", re.I)
 MAJORSCHED = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|premier league|world cup|masters|olympics|f1|formula|nascar|cfp|college football playoff|ncaa tournament|march madness|super bowl)\b", re.I)
-LIVEPOST = re.compile(r"[–—-]\s*live\s*$|\blive:\s|\blive (?:updates?|blog|thread|coverage)\b", re.I)
+LIVEPOST = re.compile(r"[–—-]\s*live\s*$|\blive:\s|\blive (?:updates?|blog|thread|coverage|q ?& ?a|chat|reaction|commentary|text)\b|\bas it happened\b", re.I)
+LIVEURL = re.compile(r"/live/|/liveblog|live-blog|-live-updates|/live-(?:updates|coverage|reaction)", re.I)
 LOWSRC = re.compile(r"nfhs", re.I)
 WORLDCUP = re.compile(r"\bworld cup\b", re.I)
 NOTWC = re.compile(r"\b(ski|skiing|alpine|biathlon|luge|bobsled|skeleton|snowboard|cricket|rugby|speed skating|cross[- ]country|ski jump|freestyle|nordic|curling|t20|odi)\b", re.I)
 NONSPORT = re.compile(r"\b(food pantr\w+|food drive|toy drive|fundrais\w+|canned food|coat drive|blood drive|obituar\w+|school board|city council|road closure|weather forecast|snowfall|power outage|house fire)\b", re.I)
-SPORTWORD = re.compile(r"\b(win|wins|won|beat|beats|defeat\w*|lose|loses|lost|game|games|match|season|champion\w*|tournament|coach\w*|player\w*|league|team|teams|final|finals|playoff\w*|medal\w*|olympic\w*|race|racing|title|fight|bout|golf\w*|tennis|swim\w*|gymnast\w*|athlet\w*|rugby|cricket|cycl\w*|rider|ski|skier|skiing|volleyball|lacrosse|wrestl\w*|marathon runner|sprint\w*|score[sd]?|points|goal|goals|open|cup|grand slam|ranking|ranked|draft|trade[sd]?|sign[sd]?|injur\w*|vs\.?|v\.)\b", re.I)
+SPORTWORD = re.compile(r"\b(win|wins|won|beat|beats|defeat\w*|lose|loses|lost|game|games|match|season|champion\w*|tournament|coach\w*|player\w*|league|team|teams|final|finals|playoff\w*|medal\w*|olympic\w*|race|racing|title|fight|bout|golf\w*|tennis|swim\w*|gymnast\w*|athlet\w*|rugby|cricket|cycl\w*|rider|ski|skier|skiing|volleyball|lacrosse|wrestl\w*|wwe|aew|marathon runner|sprint\w*|score[sd]?|points|goal|goals|open|cup|grand slam|ranking|ranked|draft|trade[sd]?|sign[sd]?|injur\w*|vs\.?|v\.)\b", re.I)
 TONE = re.compile(r"\b(shit\w*|fuck\w*|bullshit|asshole\w*|dumbass|jackass|pervert\w*|scumbag\w*|sleazeball\w*|moron\w*|idiot\w*|imbecile\w*|retard\w*|piss(?:ed)? off|crippled|cripples?)\b", re.I)
-FILLER = re.compile(r"\b(grading (?:every|each|all|the)|grades? (?:for )?every|report cards?|rating every|ranking every|power ranking|pff grades?|grades are (?:live|in)|snap counts?|page \d+ of \d+)\b", re.I)
+FILLER = re.compile(r"\b(scores and recaps|recaps? (?:for|of) (?:every|all)|every week \d+ game|grading (?:every|each|all|the)|grades? (?:for )?every|report cards?|rating every|ranking every|power ranking|pff grades?|grades are (?:live|in)|snap counts?|page \d+ of \d+)\b", re.I)
 STOCKCOL = re.compile(r"\b(stock (?:market )?report|stock watch|stock up,? stock down|stock risers?|risers? (?:and|&) fallers?|buy,? sell,? hold|grades?:|report card)\b", re.I)
 LEAGUEWIDE = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|mls|college football|cfb|ncaa|big ten|sec|acc|big 12|top 25|league|all 32|every team|power rankings?)\b", re.I)
 NEWSHOOK = re.compile(r"\b(records?|playoffs?|championship|finals?|historic|history|injur\w*|fired|trade[sd]?|signs?|agrees?|suspend\w*|retire\w*|dies|death|scandal|arrest\w*|ruled out|clinch\w*|eliminat\w*|title|super bowl|world series|stanley cup|mvp|bench\w*|release[sd]?|comeback|upset|streak|milestone)\b", re.I)
@@ -41,6 +42,17 @@ OPINION = re.compile(r"defector|deadspin", re.I)
 # Publishers' own housekeeping posts, not news: sponsor thank-yous, event sign-ups, webinars, newsletters.
 # general news that rides in on wide feeds (disasters, celebrity deaths, politics) with no sport in the headline
 HARDNEWS = re.compile(r"\b(earthquake|hurricane|tornado|wildfire|flood\w*|tsunami|shooting|gunman|kill(?:s|ed)|dies|died|dead at|death toll|election|senate|congress|lawmakers|dnc|rnc|political convention)\b", re.I)
+# Pro wrestling entertainment (WWE, AEW...) stays off the board unless the news is huge: a sale or merger, a death, an arrest.
+PROWRES = re.compile(r"\b(wwe|aew|wrestlemania|smackdown|monday night raw|royal rumble|summerslam|survivor series|money in the bank|nxt|tna|njpw|impact wrestling|the bloodline|pro wrestling|professional wrestling|wrestling legend|hall of famer? wrestler|roman reigns|cody rhodes|seth rollins|cm punk|rhea ripley|triple h|stephanie mcmahon|vince mcmahon|tko group)\b", re.I)
+PROWRES_BIG = re.compile(r"\b(sold|sells?|sale|selling|buys?|bought|acquir\w*|acquisition|merger|merg(?:e|es|ing)|dies|died|death|dead|passes away|passed away|killed|arrested|charged|indicted|lawsuit|sued)\b", re.I)
+# World news riding in on sports feeds: summits, trade talks, diplomacy. A golf club or course named only as the venue doesn't make it sports.
+WORLDNEWS = re.compile(r"\b(world leaders|g-?20|g-?7|summit|trade (?:deal|talks|agreement|war)|tariffs?|prime minister|parliament|ceasefire|white house|foreign minister|diplomat\w*|embassy|nato)\b", re.I)
+SPORTSHOOK = re.compile(r"\b(sports?|athletes?|teams?|ioc|olympic\w*|fifa|uefa|stadium|arena|league|players?|coach\w*|world cup|games)\b", re.I)
+def worldnews(title):
+    t = title.lower().replace("’", "'")
+    if not WORLDNEWS.search(t): return False
+    t2 = re.sub(r"\bgolf (?:club|course|resort)s?\b", " ", t)
+    return not SPORTSHOOK.search(t2) and not any(re.search(p, t2) for k, p in KW if k != "other") and not re.search(r"\bgolf\b|tennis|nascar|f1|boxing|ufc", t2)
 PROMO = re.compile(r"\b(thank(?:s| you) to our\b.*\bsponsors?|our sponsors|presented by our|register (?:now|today|here)|registration (?:is )?open|webinar|save the date|join us (?:at|for|in)|subscribe (?:now|to)|sign up for|newsletter|sponsored content|partner content|call for (?:nominations|speakers|entries))\b", re.I)
 def media_ok(c):
     return any(BIZ_OK.search(i["title"]) and not OPINION.search(i["source"]) for i in c["items"][:5])
@@ -141,14 +153,14 @@ KW = [
  ("nfl", r"\b(nfl|quarterback|touchdown|super bowl|week \d+ (?:picks|preview)|chiefs|eagles|cowboys|packers|patriots|49ers|ravens|bengals|steelers|seahawks|commanders|giants|jets|bills|dolphins|texans|colts|titans|jaguars|broncos|raiders|chargers|rams|cardinals|saints|panthers|falcons|buccaneers|bears|lions|vikings|browns)\b"),
  ("cfb", r"\b(college football|fcs|fbs|rose bowl|sugar bowl|orange bowl|cotton bowl|fiesta bowl|peach bowl|holiday bowl|citrus bowl|coaching carousel|cfp|heisman|ncaa football|sec|big ten|big 12|acc|bowl game|ranked|no\. \d+)\b"),
  ("cbb", r"\b(college basketball|march madness|ncaa tournament|final four|cbb|women'?s basketball|womens basketball|wbb|ncaa women'?s)\b"),
- ("nba", r"\b(nba|wnba|lakers|celtics|warriors|knicks|bucks|heat|spurs|nuggets|suns|clippers|thunder|rockets|mavericks|pistons|cavaliers|pacers|nets|bulls|hawks|magic|wizards|hornets|raptors|grizzlies|pelicans|kings|blazers|timberwolves|jazz|76ers|sixers)\b"),
+ ("nba", r"\b(nba|wnba|lakers|celtics|warriors|knicks|bucks|heat|spurs|nuggets|suns|clippers|thunder|rockets|mavericks|pistons|cavaliers|pacers|nets|bulls|hawks|magic|wizards|hornets|raptors|grizzlies|pelicans|kings(?! island)|blazers|timberwolves|jazz|76ers|sixers|indiana fever|las vegas aces|new york liberty|minnesota lynx|phoenix mercury|chicago sky|los angeles sparks|seattle storm|atlanta dream|dallas wings|connecticut sun|valkyries|caitlin clark|a'ja wilson)\b"),
  ("nhl", r"\b(nhl|stanley cup|hockey|bruins|rangers|maple leafs|canadiens|oilers|flames|canucks|avalanche|golden knights|kraken|predators|stars|blackhawks|red wings|lightning|panthers|hurricanes|devils|islanders|capitals|penguins|flyers|sabres|senators|minnesota wild|wild(?! card)|blues|jets|ducks|sharks|blue jackets|coyotes|mammoth)\b"),
  ("mlb", r"\b(mlb|world series|yankees|dodgers|mets|red sox|cubs|braves|astros|padres|phillies|orioles|rays|blue jays|guardians|tigers|twins|royals|mariners|rangers|angels|athletics|brewers|reds|pirates|cardinals|giants|rockies|diamondbacks|marlins|nationals|white sox|cy young|al mvp|nl mvp)\b"),
- ("soccer", r"\b(nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|man city|man utd|man united|liga mx|concacaf|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer)\b"),
- ("other", r"\b(f1|formula 1|formula one|nascar|indycar|motogp|golf|pga|liv golf|tennis|atp|wta|ufc|mma|boxing|olympic|olympics|nba cup|track and field|athletics|marathon|swimming|gymnastics|cycling|tour de france|rugby|cricket|volleyball|lacrosse|softball|wrestling|skiing|figure skating|curling)\b"),
+ ("soccer", r"\b(nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|man city|man utd|man united|liga mx|concacaf|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer|ligue 1|eredivisie|primeira liga|scottish premiership|efl|fa cup|carabao cup|europa league|conference league|crystal palace|newcastle united|aston villa|everton|brighton|brentford|fulham|west ham|bournemouth|nottingham forest|leeds united|sunderland|rennes|marseille|juventus|inter milan|ac milan|napoli|atletico madrid|dortmund|ajax|kansas city current|orlando pride|portland thorns|washington spirit|san diego wave|seattle reign|racing louisville|houston dash|bay fc)\b"),
+ ("other", r"\b(f1|formula 1|formula one|nascar|indycar|motogp|golf|pga|liv golf|tennis|atp|wta|ufc|mma|boxing|olympic|olympics|nba cup|track and field|athletics(?! (?:department|dept|director|program|staff|communications))|marathon|swimming|gymnastics|cycling|tour de france|rugby|cricket|volleyball|lacrosse|softball|wrestling|skiing|figure skating|curling)\b"),
 ]
 NICHE = [
- ("track", r"track and field|world athletics|marathon|sprinter|diamond league|\bathletics\b"),
+ ("track", r"track and field|world athletics|marathon|sprinter|diamond league|\bathletics\b(?! (?:department|dept|director|program|staff|communications))"),
  ("swim", r"swimming|swimmer|aquatics|\bdiving\b"),
  ("gym", r"gymnast"),
  ("cycling", r"cycling|tour de france|cyclist"),
@@ -161,10 +173,17 @@ NICHE = [
  ("tennis", r"tennis|\batp\b|\bwta\b|grand slam"),
  ("golf", r"\bgolf|\bpga\b|\blpga\b|\bthe masters\b|\bmasters (?:field|invit\w*|berth)|\b20\d\d masters\b|\bq-school\b|\bryder cup\b"),
  ("winter", r"skiing|biathlon|figure skating|speed skating|curling"),
+ ("wrestle", r"\bwwe\b|\baew\b|pro wrestling|professional wrestling"),
  ("college", r"lacrosse|wrestling|softball"),
 ]
+NICHE_URL = [("mma", r"/(boxing|mma|ufc)/"), ("golf", r"/golf/"), ("tennis", r"/tennis/"), ("motor", r"/(formula-?1|f1|motorsport|nascar|indycar|motogp)/"),
+             ("cycling", r"/(cycling|pro-cycling)/"), ("rugby", r"/rugby(-union|-league)?/"), ("cricket", r"/cricket/"), ("track", r"/athletics/"),
+             ("swim", r"/swimming/"), ("winter", r"/(figure-skating|curling|skiing|alpine-skiing|biathlon)/"), ("olympics", r"/olympics?/"), ("volleyball", r"/volleyball/")]
 def niche(c):
-    # the headline shown decides first, so one stray item in the cluster can't relabel it
+    # the outlet's own section in the shown headline's link decides first, then the headline's words
+    lk = re.sub(r"^https?://[^/]+", "", ((c.get("rep") or c["items"][0]).get("link") or "").lower()).split("?")[0]
+    for k, pat in NICHE_URL:
+        if re.search(pat, lk): return k
     head = (c.get("rep") or c["items"][0])["title"].lower()
     for k, pat in NICHE:
         if re.search(pat, head): return k
@@ -214,10 +233,18 @@ def classify(it):
     if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "other") and (u in ("cfb", "cbb") or not title_names(it["title"], c)): return u  # a college section in the link is the outlet's own word
     return c
 
+# nicknames only one league uses, so a headline naming one is about that league whatever feed carried it
+UNIQUE = {"nfl": {"packers", "patriots", "49ers", "ravens", "bengals", "steelers", "seahawks", "commanders", "texans", "colts", "titans", "jaguars", "broncos", "raiders", "chargers", "buccaneers", "vikings", "browns", "bills", "quarterback", "touchdown", "super bowl"},
+          "nhl": {"maple leafs", "canadiens", "oilers", "canucks", "golden knights", "kraken", "blackhawks", "red wings", "islanders", "penguins", "flyers", "sabres", "blue jackets", "stanley cup", "hockey"},
+          "nba": {"lakers", "celtics", "knicks", "bucks", "nuggets", "clippers", "mavericks", "pistons", "cavaliers", "pacers", "raptors", "grizzlies", "pelicans", "timberwolves", "76ers", "sixers", "wnba", "indiana fever", "caitlin clark"},
+          "mlb": {"yankees", "dodgers", "mets", "red sox", "cubs", "astros", "padres", "phillies", "orioles", "blue jays", "mariners", "brewers", "rockies", "diamondbacks", "marlins", "white sox", "world series"}}
+SRC_HINT = [("nhl", r"hockey|\bnhl\b"), ("other", r"cycling|velo|aquatics|swimming|tennis|golf|motorsport|mma|ufc|boxing|sherdog")]
+
 def _classify(it):
-    t = it["title"].lower()
+    t = it["title"].lower().replace("’", "'").replace("‘", "'")
     base = it["tag"]
     if base in ("media",): return "media"
+    if "volleyball" in t: return "other"
     if re.search(r"signing day|recruiting class|class of 20\d\d|transfer portal|national letter of intent|\bcommits? to\b", t) and not re.search(r"\b(nba|nfl|nhl|mlb)\b", t):
         return "cbb" if re.search(r"basketball|hoops", t) else "cfb"
     hits = [k for k, pat in KW if not (k == "other" and "nba cup" in t) and re.search(pat, t)]
@@ -240,15 +267,22 @@ def _classify(it):
         # general or mismatched tag -> trust keywords; specific tag wins ties
         # unless the title names the sport's team twice over (city + nickname, two teams, league word)
         if base not in ("general", hits[0]) and len(hits) == 1 and (lambda ms: len(set(ms)) >= 2 or any(" " in m for m in ms))(re.findall(dict(KW)[hits[0]], t)): return hits[0]
+        if base not in ("general", hits[0]) and hits[0] in UNIQUE and not title_names(t, base) and (
+                re.search(rf"\b{hits[0]}\b", t) or set(re.findall(dict(KW)[hits[0]], t)) & UNIQUE[hits[0]]): return hits[0]
+        if base not in ("general", hits[0]) and hits[0] == "soccer" and not title_names(t, base) and set(re.findall(dict(KW)["soccer"], t)) - {"transfer", "world cup", "manchester"}: return "soccer"
+        if hits[0] == "soccer" and set(re.findall(dict(KW)["soccer"], t)) <= {"world cup", "transfer"} and any(re.search(p_, (it.get("source") or "").lower()) for k_, p_ in SRC_HINT if k_ == "other"): return "other"
         if base not in ("general", hits[0]): return base
         return hits[0]
     if re.search(r"\bfootball coach\b", t) and re.search(r"\b(state|university|college)\b", t): return "cfb"
     if not GRIDIRON.search(t) and any(max(int(a), int(b)) >= 55 and min(int(a), int(b)) >= 35 for a, b in re.findall(r"\b(\d{2,3})-(\d{2,3})\b", t)) and re.search(r"\b(state|university|college|a&m|beats?|tops?|routs?|holds? off|rolls? past)\b", t): return "cbb"  # a 45+ to 45+ final with no league named is college hoops
+    for k_, p_ in SRC_HINT:
+        if re.search(p_, (it.get("source") or "").lower()): return k_
     return base if base != "general" else "other"
 
 # ---------- clustering ----------
 def norm_tokens(title):
-    t = re.sub(r"[^a-z0-9' ]", " ", title.lower())
+    t = re.sub(r"[^a-z0-9' ]", " ", title.lower().replace("’", "'"))
+    t = re.sub(r"'s\b|'(?=\s|$)", "", t)
     return {w for w in t.split() if w not in STOP and len(w) > 1}
 
 def sim(a, b):
@@ -259,7 +293,7 @@ def sim(a, b):
     j = i / len(a | b)
     oc = i / min(len(a), len(b))
     s = j * 0.5 + oc * 0.5
-    if i >= 3 and oc >= 0.45: s = max(s, 0.6)
+    if (i >= 3 and oc >= 0.45) or (i >= 4 and oc >= 0.4): s = max(s, 0.6)
     return s
 
 def cluster(items, thresh):
@@ -275,6 +309,16 @@ def cluster(items, thresh):
         else:
             clusters.append({"items": [it]})
     return clusters
+
+def named_other(i):
+    t = i["title"].lower()
+    return bool(re.search(dict(KW)["other"], t) or any(re.search(p, t) for _, p in NICHE) or any(re.search(p, (i.get("link") or "").lower()) for _, p in NICHE_URL))
+
+NOT_TEAM = {"nba", "wnba", "nfl", "nhl", "mlb", "quarterback", "touchdown", "super bowl", "world series", "cy young", "al mvp", "nl mvp", "stanley cup", "hockey", "caitlin clark", "a'ja wilson"}
+def game_teams(title, k):
+    if k not in ("nba", "nhl", "nfl", "mlb"): return None
+    ms = {m for m in re.findall(dict(KW)[k], title.lower().replace("’", "'")) if m not in NOT_TEAM and not m.startswith("week")}
+    return frozenset(ms) if len(ms) == 2 else None
 
 COACHMOVE = re.compile(r"\b(?:(?:hires?|hired|fires?|fired|names?|named|parts? ways with|agrees? to|lands?|poaches|poached|replaces?|leaves?|leaving|resigns?|steps? down|taking|takes|to become|expected to (?:be )?(?:hire|name|take)).{0,45}\b(?:head )?(?:coach|manager)\b|(?:head )?(?:coach|manager)\b.{0,45}\b(?:hired|fired|named|leaving|leaves|resigns|steps down|takes? (?:over|the)|taking the|in talks|to leave|expected to)\b|\b(?:acknowledges?|confirms?|denies|in) .{0,25}\btalks\b|coaching (?:search|change|vacancy|carousel)|\bnew head coach\b)", re.I)
 ANCHOR = {"espn": 1.15, "cbs": 1.10, "ap": 1.10}
@@ -299,8 +343,74 @@ def rep(c):
 def clean_title(t, maxlen=110):
     t = re.sub(r"\s+", " ", t).strip().rstrip(".…")
     t = re.sub(r"\s*[|\-–—]\s*(ESPN|CBS Sports|Yahoo Sports|The Athletic|AP News|NBC Sports|Fox Sports|SI\.com|Bleacher Report).*$", "", t, flags=re.I)
-    if len(t) > maxlen: t = t[:maxlen].rsplit(" ", 1)[0]
+    if len(t) > maxlen: t = t[:maxlen].rsplit(" ", 1)[0].rstrip(",;:-–—'‘\"") + "…"
     return t
+
+BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+GN_HREF = re.compile(r'href="(https://news\.google\.com/(?:rss/)?articles/[^"?]+(?:\?[^"]*)?)"')
+
+def gn_decode(url, timeout=10):
+    """The publisher's own address behind a Google News redirect link, or None."""
+    m = re.search(r"/articles/([^?/\"]+)", url)
+    if not m: return None
+    gid = m.group(1)
+    try:  # older ids carry the address in base64
+        raw = base64.urlsafe_b64decode(gid + "=" * (-len(gid) % 4))
+        mm = re.search(rb"https?://[\x21-\x7e]+", raw)
+        if mm: return mm.group(0).decode()
+    except Exception:
+        pass
+    req = urllib.request.Request(f"https://news.google.com/articles/{gid}", headers={"User-Agent": BROWSER_UA})
+    page = urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8", "replace")
+    sg = re.search(r'data-n-a-sg="([^"]+)"', page); ts = re.search(r'data-n-a-ts="([^"]+)"', page)
+    if not (sg and ts): return None
+    inner = json.dumps(["garturlreq", [["X", "X", ["X", "X"], None, None, 1, 1, "US:en", None, 1, None, None, None, None, None, 0, 1], "X", "X", 1, [1, 1, 1], 1, 1, None, 0, 0, None, 0], gid, int(ts.group(1)), sg.group(1)])
+    body = urllib.parse.urlencode({"f.req": json.dumps([[["Fbv4je", inner, None, "generic"]]])}).encode()
+    req2 = urllib.request.Request("https://news.google.com/_/DotsSplashUi/data/batchexecute", data=body,
+                                  headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "User-Agent": BROWSER_UA})
+    txt = urllib.request.urlopen(req2, timeout=timeout).read().decode("utf-8", "replace")
+    url2 = json.loads(json.loads(txt.split("\n\n", 1)[1])[0][2])[1]
+    host = urllib.parse.urlparse(url2).hostname or ""
+    return url2 if url2.startswith("https://") and "google." not in host else None
+
+def unwrap_gn_links(outdir, prev, now, max_new=90, budget_s=150):
+    """Swap Google News redirect links in the written pages for the outlets' own links.
+    Decoded links are cached in gnlinks.json between runs; anything not decoded keeps its Google link."""
+    cache = {k: v for k, v in (prev or {}).items() if isinstance(v, dict) and now.timestamp() - v.get("t", 0) < 4 * 86400}
+    files = [outdir / "index.html"] + sorted(p for p in outdir.glob("*.html") if p.name != "index.html")
+    texts = {f: f.read_text() for f in files if f.exists()}
+    order = []
+    for f, tx in texts.items():
+        for u in GN_HREF.findall(tx):
+            if u not in order: order.append(u)
+    t0, done, fails = time.time(), 0, 0
+    for u in order:
+        gid = re.search(r"/articles/([^?/]+)", u).group(1)
+        if gid in cache or done >= max_new or time.time() - t0 > budget_s or fails >= 5: continue
+        try:
+            d = gn_decode(u)
+            if d: cache[gid] = {"u": d, "t": int(now.timestamp())}
+            else: fails += 1
+        except urllib.error.HTTPError as e:
+            fails += 1
+            if e.code == 429: break
+        except Exception:
+            fails += 1
+        done += 1
+        time.sleep(0.6)
+    swapped = 0
+    def sub(m):
+        nonlocal swapped
+        gid = re.search(r"/articles/([^?/]+)", m.group(1)).group(1)
+        if gid in cache:
+            swapped += 1
+            return 'href="' + html.escape(cache[gid]["u"], quote=True) + '"'
+        return m.group(0)
+    for f, tx in texts.items():
+        new = GN_HREF.sub(sub, tx)
+        if new != tx: f.write_text(new)
+    (outdir / "gnlinks.json").write_text(json.dumps(cache))
+    print(f"google links: {len(order)} on pages, {done} looked up, {fails} failed, {swapped} swapped", file=sys.stderr)
 
 def pick_lead_image(cfg, lead):
     """A user-supplied photo whose keywords match the top story wins; otherwise
@@ -413,6 +523,17 @@ def main():
         report = data["report"]
         items = [dict(i, date=parse_date(i["date"])) for i in data["items"]]
         fetched = parse_date(data["fetched_at"]) or now
+    MON = {m: k + 1 for k, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
+    for i in items:
+        m_ = re.search(r"/(20\d\d)/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|0?[1-9]|1[0-2])/([0-3]?\d)/", (i.get("link") or "").lower())
+        if m_ and i["date"]:
+            try:
+                mo = MON.get(m_.group(2)) or int(m_.group(2))
+                ud = datetime(int(m_.group(1)), mo, int(m_.group(3)), 23, 59, tzinfo=timezone.utc) + timedelta(hours=6)
+                if ud < i["date"] - timedelta(hours=1): i["date"] = ud; i["_redated"] = True
+            except ValueError:
+                pass
+    items = [i for i in items if not (i.get("_redated") and i["date"] < cutoff)]
     ok = sum(1 for r in report if r["ok"])
     (ROOT / "feed_report.json").write_text(json.dumps(report, indent=1))
     print(f"feeds ok: {ok}/{len(report)}  items: {len(items)}", file=sys.stderr)
@@ -424,7 +545,8 @@ def main():
 
     before = len(items)
     raw_items = list(items)
-    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not PROMO.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LIVEPOST.search(i["title"]) and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not PROMO.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LIVEPOST.search(i["title"]) and not LIVEURL.search(i.get("link") or "") and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
+    base = [i for i in base if not (PROWRES.search(i["title"]) and not PROWRES_BIG.search(i["title"])) and not worldnews(i["title"])]
     items = [i for i in base if not offtopic(i["title"])]
     beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]
     print(f"filtered {before - len(items)} promo/betting items", file=sys.stderr)
@@ -438,9 +560,17 @@ def main():
     items = [i for i in items if not re.match(r"\s*([-–—|:]|title:)", i["title"], re.I) and not re.search(r"\ball articles\b", i["title"], re.I)]
     clusters = cluster(items, cfg.get("cluster_threshold", 0.55))
     for c in clusters:
+        # the same wire copy reprinted by several papers is one voice, not many: keep one copy of each identical headline
+        firsts = {}
+        for i in sorted(c["items"], key=lambda i: (pages.fam(i["source"]) not in ("ap", "reuters", "afp", "cp"), bool(i.get("gn")), -i["w"])):
+            firsts.setdefault(re.sub(r"[^a-z0-9]", "", i["title"].lower()), i)
+        keep_ids = {id(i) for i in firsts.values()}
+        c["items"] = [i for i in c["items"] if id(i) in keep_ids or pages.fam(i["source"]) == pages.fam(firsts[re.sub(r"[^a-z0-9]", "", i["title"].lower())]["source"])]
+    for c in clusters:
         c["score"] = score(c, now, cfg.get("half_life_hours", 14))
         r = rep(c); c["rep"] = r
-        sp = [i["sport"] for i in c["items"]]
+        # an item filed under Other Sports only because nothing in it named a sport doesn't get a vote
+        sp = [i["sport"] for i in c["items"] if i["sport"] != "other" or named_other(i)] or [i["sport"] for i in c["items"]]
         # sports the headline itself names (keywords, context words or the outlet's section), not just the feed it came from
         conf = [i["sport"] for i in c["items"] if i["sport"] not in ("other", "media") and names_sport(i, i["sport"])]
         secs = [url_sport(i.get("link")) for i in c["items"]]
@@ -450,7 +580,25 @@ def main():
         if c["sport"] == "cfb" and any(i["sport"] == "cbb" for i in c["items"]) and not any(GRIDIRON.search(i["title"].lower()) for i in c["items"]):
             c["sport"] = "cbb"  # a basketball feed in the group and no football words anywhere
         c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
+    # one game's recaps split into several groups when outlets word them differently: merge groups that name the same two teams
+    by_game, gone = {}, set()
+    for c in clusters:
+        tm = game_teams(c["rep"]["title"], c["sport"])
+        if tm: by_game.setdefault((c["sport"], tm), []).append(c)
+    for grp in by_game.values():
+        if len(grp) < 2: continue
+        grp.sort(key=lambda c: -c["score"])
+        head = grp[0]
+        hd = max((i["date"] for i in head["items"] if i["date"]), default=None)
+        for c in grp[1:]:
+            cd = max((i["date"] for i in c["items"] if i["date"]), default=None)
+            if hd and cd and abs((hd - cd).total_seconds()) <= 20 * 3600:
+                head["items"] += c["items"]; gone.add(id(c))
+        head["score"] = score(head, now, cfg.get("half_life_hours", 14))
+        head["n"] = len({pages.fam(i["source"]) for i in head["items"]})
+    clusters = [c for c in clusters if id(c) not in gone]
     clusters = [c for c in clusters if not (c["sport"] in ("other", "media") and HARDNEWS.search(c["rep"]["title"]) and not SPORTWORD.search(c["rep"]["title"]))]
+    clusters = [c for c in clusters if not worldnews(c["rep"]["title"]) and not (PROWRES.search(c["rep"]["title"]) and not PROWRES_BIG.search(c["rep"]["title"]))]
     # A landmark event (lockout, work stoppage) is reported in hundreds of differently worded
     # headlines, so it splinters into many small clusters and decays out of the lead.
     # Detect such terms by how many independent outlets use them and lift those clusters.
@@ -794,6 +942,10 @@ def main():
         (out.parent / "leads.json").write_text(json.dumps(log))
     except Exception as ex:
         print(f"history step skipped: {ex}", file=sys.stderr)
+    try:
+        unwrap_gn_links(out.parent, _prev_json("gnlinks.json", {}), now)
+    except Exception as ex:
+        print(f"google link step skipped: {ex}", file=sys.stderr)
     print(f"wrote {out} ({len(page)//1024} KB)", file=sys.stderr)
 
 if __name__ == "__main__":

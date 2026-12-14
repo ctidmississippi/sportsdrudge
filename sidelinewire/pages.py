@@ -28,7 +28,7 @@ SPORT_LABEL = {"nfl": "NFL", "cfb": "College Football", "nba": "NBA", "cbb": "Co
                "mlb": "MLB", "soccer": "Soccer", "other": "Other Sports", "media": "Sports Business"}
 NICHE_LABEL = {"track": "Track & Field", "swim": "Swimming", "gym": "Gymnastics", "cycling": "Cycling", "rugby": "Rugby",
                "cricket": "Cricket", "mma": "MMA & Boxing", "olympics": "Olympics", "volleyball": "Volleyball",
-               "motor": "Motorsports", "tennis": "Tennis", "golf": "Golf", "winter": "Winter Sports", "college": "College Sports"}
+               "motor": "Motorsports", "tennis": "Tennis", "golf": "Golf", "winter": "Winter Sports", "wrestle": "Pro Wrestling", "college": "College Sports"}
 NAV = [("NFL", "nfl"), ("College Football", "cfb"), ("NBA", "nba"), ("College Hoops", "cbb"), ("MLB", "mlb"),
        ("NHL", "nhl"), ("Soccer", "soccer"), ("Golf", "golf"), ("Tennis", "tennis"), ("Motorsports", "motor"), ("Women's", "women"), ("Today", "today"), ("Business", "business"), ("More", "more")]
 PAGE_TITLES = {k: n for n, k in NAV}
@@ -279,7 +279,7 @@ def render_about(cfg, stats, now, css="", js="", nfeeds=0, outlets=None):
                        % (len(outlets), " &middot; ".join(E(o) for o in outlets)))
     body = f"""<article class="about">
 <h2 class="pagehead">About {name}</h2>
-<p class="dek" style="margin-left:0">{name} is an automated sports front page. Every {sched.split(',')[0]}, a script reads about {n} sports news feeds, groups the headlines that are about the same story, and ranks the stories by how many outlets cover them. Every headline links to the outlet that published it.</p>
+<p class="dek" style="margin-left:0">{name} is an automated sports front page. Every {sched.split(',')[0].replace('every ', '')}, a script reads about {n} sports news feeds, groups the headlines that are about the same story, and ranks the stories by how many outlets cover them. Every headline links to the outlet that published it.</p>
 <h3>Who makes it</h3>
 <p>Built and run by Nick Carr. It is one person's project, part of <a href="../">nicholasncarr.com</a>. No editors choose the stories and no writers rewrite the headlines. The ranking is done by a script, and the code that does it is public on <a href="https://github.com/ctidmississippi/sportsdrudge">GitHub</a>.</p>
 <h3>What you are looking at</h3>

@@ -38,7 +38,7 @@
     });
     if (!n) return "";
     var dur = Math.max(40, Math.round(html.length / 18));
-    return '<div class="row ' + cls + '"><span class="badge">' + badge + '</span><div class="win"><div class="track" style="animation-duration:' + dur + 's">' + html + "</div></div></div>";
+    return '<div class="row ' + cls + '"><span class="badge">' + badge + '</span><div class="win"><div class="track" style="animation-duration:' + dur + 's">' + html + html + "</div></div></div>";
   }
   function grid(groups) {
     var cards = [], n = 0;
