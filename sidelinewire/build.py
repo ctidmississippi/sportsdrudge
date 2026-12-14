@@ -21,7 +21,7 @@ GAMERESULT = re.compile(r"\b(blanks?|beats?|tops?|edges?|routs?|downs?|stuns?|ho
 NONLATIN = re.compile(r"[\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]")
 VIEWING = re.compile(r"\b(how to watch|where to watch|how to stream|watch live|live ?stream(?:ing)?|tv channel|tv schedule|start time|kickoff time|game preview|odds|predictions?)\b", re.I)
 HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\b", re.I)
-LOCALLIST = re.compile(r"(\b(?:named|names|earns?|earned|selected|picked|honou?red|tabbed)\b.{0,40}\b(?:all[- ][a-z0-9&]+|first|second|third)[- ](?:team|conference)\b|\ball[- ][a-z0-9&]+ (?:first|second|third) team\b|\b(?:first|second|third)[- ]team all[- ]|\bhonorable mention\b|\b(?:player|athlete|rookie|freshman|goalie|goaltender|defenseman|pitcher) of the (?:week|month)\b|\bweekly (?:honors|awards)\b|\b(?:prep|high school|hs)\s+(?:girls|boys)\b|\b(?:girls|boys)['’]?\s+(?:wrestling|basketball|volleyball|soccer|swimming|bowling|track|cross country|lacrosse|hockey)\b|\ball[- ](?:area|conference|league|county|district|region|state|metro|city)\b|\bplayer of the year\b.*\b(?:girls|boys)\b|\b(?:ap top stories|top stories for)\b|^\s*top (?:stories|headlines)\b)", re.I)
+LOCALLIST = re.compile(r"(\ball-(?:parish|district|area|county|metro|region)\b|\b(?:named|names|earns?|earned|selected|picked|honou?red|tabbed)\b.{0,40}\b(?:all[- ][a-z0-9&]+|first|second|third)[- ](?:team|conference)\b|\ball[- ][a-z0-9&]+ (?:first|second|third) team\b|\b(?:first|second|third)[- ]team all[- ]|\bhonorable mention\b|\b(?:player|athlete|rookie|freshman|goalie|goaltender|defenseman|pitcher) of the (?:week|month)\b|\bweekly (?:honors|awards)\b|\b(?:prep|high school|hs)\s+(?:girls|boys)\b|\b(?:girls|boys)['’]?\s+(?:wrestling|basketball|volleyball|soccer|swimming|bowling|track|cross country|lacrosse|hockey)\b|\ball[- ](?:area|conference|league|county|district|region|state|metro|city)\b|\bplayer of the year\b.*\b(?:girls|boys)\b|\b(?:ap top stories|top stories for)\b|^\s*top (?:stories|headlines)\b)", re.I)
 SCHEDREL = re.compile(r"\b(?:releases?|announces?|unveils?|reveals?|sets?|finalizes?)\b.{0,30}\b(?:\d{4}|spring|fall|winter|summer|conference|non-conference|home)\b.{0,20}\b(?:slate|schedule|schedules)\b", re.I)
 MAJORSCHED = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|premier league|world cup|masters|olympics|f1|formula|nascar|cfp|college football playoff|ncaa tournament|march madness|super bowl)\b", re.I)
 LIVEPOST = re.compile(r"[–—-]\s*live\s*$|\blive:\s|\blive (?:updates?|blog|thread|coverage)\b", re.I)
@@ -40,7 +40,7 @@ BIZ_OK = re.compile(r"\b(deals?|rights|sales?|sells?|sold|buys?|bought|acquir\w*
 OPINION = re.compile(r"defector|deadspin", re.I)
 # Publishers' own housekeeping posts, not news: sponsor thank-yous, event sign-ups, webinars, newsletters.
 # general news that rides in on wide feeds (disasters, celebrity deaths, politics) with no sport in the headline
-HARDNEWS = re.compile(r"\b(earthquake|hurricane|tornado|wildfire|flood\w*|tsunami|shooting|gunman|kill(?:s|ed)|dies|died|dead at|death toll|election|senate|congress|lawmakers)\b", re.I)
+HARDNEWS = re.compile(r"\b(earthquake|hurricane|tornado|wildfire|flood\w*|tsunami|shooting|gunman|kill(?:s|ed)|dies|died|dead at|death toll|election|senate|congress|lawmakers|dnc|rnc|political convention)\b", re.I)
 PROMO = re.compile(r"\b(thank(?:s| you) to our\b.*\bsponsors?|our sponsors|presented by our|register (?:now|today|here)|registration (?:is )?open|webinar|save the date|join us (?:at|for|in)|subscribe (?:now|to)|sign up for|newsletter|sponsored content|partner content|call for (?:nominations|speakers|entries))\b", re.I)
 def media_ok(c):
     return any(BIZ_OK.search(i["title"]) and not OPINION.search(i["source"]) for i in c["items"][:5])
@@ -144,7 +144,7 @@ KW = [
  ("nba", r"\b(nba|wnba|lakers|celtics|warriors|knicks|bucks|heat|spurs|nuggets|suns|clippers|thunder|rockets|mavericks|pistons|cavaliers|pacers|nets|bulls|hawks|magic|wizards|hornets|raptors|grizzlies|pelicans|kings|blazers|timberwolves|jazz|76ers|sixers)\b"),
  ("nhl", r"\b(nhl|stanley cup|hockey|bruins|rangers|maple leafs|canadiens|oilers|flames|canucks|avalanche|golden knights|kraken|predators|stars|blackhawks|red wings|lightning|panthers|hurricanes|devils|islanders|capitals|penguins|flyers|sabres|senators|minnesota wild|wild(?! card)|blues|jets|ducks|sharks|blue jackets|coyotes|mammoth)\b"),
  ("mlb", r"\b(mlb|world series|yankees|dodgers|mets|red sox|cubs|braves|astros|padres|phillies|orioles|rays|blue jays|guardians|tigers|twins|royals|mariners|rangers|angels|athletics|brewers|reds|pirates|cardinals|giants|rockies|diamondbacks|marlins|nationals|white sox|cy young|mvp)\b"),
- ("soccer", r"\b(nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|man city|man utd|man united|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer)\b"),
+ ("soccer", r"\b(nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|man city|man utd|man united|liga mx|concacaf|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer)\b"),
  ("other", r"\b(f1|formula 1|formula one|nascar|indycar|motogp|golf|pga|liv golf|tennis|atp|wta|ufc|mma|boxing|olympic|olympics|nba cup|track and field|athletics|marathon|swimming|gymnastics|cycling|tour de france|rugby|cricket|volleyball|lacrosse|softball|wrestling|skiing|figure skating|curling)\b"),
 ]
 NICHE = [
@@ -164,6 +164,10 @@ NICHE = [
  ("college", r"lacrosse|wrestling|softball"),
 ]
 def niche(c):
+    # the headline shown decides first, so one stray item in the cluster can't relabel it
+    head = (c.get("rep") or c["items"][0])["title"].lower()
+    for k, pat in NICHE:
+        if re.search(pat, head): return k
     t = " ".join(i["title"] for i in c["items"][:4]).lower()
     for k, pat in NICHE:
         if re.search(pat, t): return k
