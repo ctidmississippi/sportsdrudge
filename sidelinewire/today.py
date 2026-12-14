@@ -52,7 +52,8 @@ def leaders(c):
         a = (top.get("athlete") or {}).get("shortName") or (top.get("athlete") or {}).get("displayName")
         v = top.get("displayValue")
         lab = l.get("shortDisplayName") or l.get("displayName") or ""
-        if a and v: out.append(f"{a} {v} {lab}".strip())
+        line = f"{a} {v} {lab}".strip()
+        if a and v and line not in out: out.append(line)
     return out
 
 def probable(c):
@@ -154,14 +155,16 @@ def card(ev, notable, inj=None, plabel="Probable starters", dfo=None):
         ga, gh = goalie_for(dfo, na), goalie_for(dfo, nh)
         if ga: pa = f"{ga[0]}{' (' + ga[1].lower() + ')' if ga[1] else ''}"
         if gh: ph = f"{gh[0]}{' (' + gh[1].lower() + ')' if gh[1] else ''}"
-    if pa or ph: rows.append((plabel, f"{E(na.split()[-1])}: {E(pa) or 'TBD'}<br>{E(nh.split()[-1])}: {E(ph) or 'TBD'}"))
+    sa = (away.get("team") or {}).get("shortDisplayName") or na.split()[-1]
+    sh = (home.get("team") or {}).get("shortDisplayName") or nh.split()[-1]
+    if pa or ph: rows.append((plabel, f"{E(sa)}: {E(pa) or 'TBD'}<br>{E(sh)}: {E(ph) or 'TBD'}"))
     la, lh = leaders(away), leaders(home)
     if la or lh:
-        rows.append(("Leaders", f'{E(na.split()[-1])}: {E("; ".join(la)) or "n/a"}<br>{E(nh.split()[-1])}: {E("; ".join(lh)) or "n/a"}'))
+        rows.append(("Leaders", f'{E(sa)}: {E("; ".join(la)) or "n/a"}<br>{E(sh)}: {E("; ".join(lh)) or "n/a"}'))
     ia = (inj or {}).get(str(away.get('team', {}).get('id', '')), []) or injuries(away)
     ih = (inj or {}).get(str(home.get('team', {}).get('id', '')), []) or injuries(home)
     if ia or ih:
-        rows.append(("Injuries", f'{E(na.split()[-1])}: {E(", ".join(ia)) or "none listed"}<br>{E(nh.split()[-1])}: {E(", ".join(ih)) or "none listed"}'))
+        rows.append(("Injuries", f'{E(sa)}: {E(", ".join(ia)) or "none listed"}<br>{E(sh)}: {E(", ".join(ih)) or "none listed"}'))
     note = "; ".join(n.get("headline", "") for n in (comp.get("notes") or []) if n.get("headline"))
     if note: rows.append(("Note", E(note)))
     link = next((l.get("href") for l in (ev.get("links") or []) if "summary" in (l.get("rel") or []) or "boxscore" in (l.get("rel") or [])), "") or ""
