@@ -236,6 +236,9 @@ def names_sport(i, k):
 
 def classify(it):
     c = _classify(it)
+    tl = it["title"].lower()
+    if c == "cfb" and not GRIDIRON.search(tl) and ("basketball" in tl or "basketball" in (it.get("link") or "").lower() or re.search(r"\bwomen'?s?\b|\bwomen\u2019s\b", tl)):
+        return "cbb"  # December college stories that say basketball, or are about women's teams, are hoops
     u = url_sport(it.get("link"))
     if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "other") and (u in ("cfb", "cbb") or not title_names(it["title"], c)): return u  # a college section in the link is the outlet's own word
     # a league feed's story filed in another section of the outlet (TSN's hockey feed carrying /ncaa/ or /motorsports/ pieces)
