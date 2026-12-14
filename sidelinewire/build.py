@@ -415,9 +415,11 @@ def main():
         it["sport"] = classify(it)
     items = [i for i in items if not (i["sport"] == "other" and HARDNEWS.search(i["title"]) and not SPORTWORD.search(i["title"]))]
     # Google News searches for a league return stray world news and columns; keep only those that name the sport or a team
-    items = [i for i in items if not (i.get("gn") and i["tag"] in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "soccer") and not SPORTWORD.search(i["title"])
-                                      and not any(re.search(pat, i["title"].lower()) for _, pat in KW))]
-    items = [i for i in items if not re.match(r"\s*[-–—|:]", i["title"])]
+    def own_sport(i):
+        t = i["title"].lower()
+        return bool(re.search(dict(KW).get(i["tag"], r"(?!)"), t) or (i["tag"] in CTX and re.search(CTX[i["tag"]], t)))
+    items = [i for i in items if not (i.get("gn") and i["tag"] in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "soccer") and not SPORTWORD.search(i["title"]) and not own_sport(i))]
+    items = [i for i in items if not re.match(r"\s*([-–—|:]|title:)", i["title"], re.I) and not re.search(r"\ball articles\b", i["title"], re.I)]
     clusters = cluster(items, cfg.get("cluster_threshold", 0.55))
     for c in clusters:
         c["score"] = score(c, now, cfg.get("half_life_hours", 14))
