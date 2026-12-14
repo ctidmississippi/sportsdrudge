@@ -143,7 +143,7 @@ KW = [
  ("cbb", r"\b(college basketball|march madness|ncaa tournament|final four|cbb|women'?s basketball|womens basketball|wbb|ncaa women'?s)\b"),
  ("nba", r"\b(nba|wnba|lakers|celtics|warriors|knicks|bucks|heat|spurs|nuggets|suns|clippers|thunder|rockets|mavericks|pistons|cavaliers|pacers|nets|bulls|hawks|magic|wizards|hornets|raptors|grizzlies|pelicans|kings|blazers|timberwolves|jazz|76ers|sixers)\b"),
  ("nhl", r"\b(nhl|stanley cup|hockey|bruins|rangers|maple leafs|canadiens|oilers|flames|canucks|avalanche|golden knights|kraken|predators|stars|blackhawks|red wings|lightning|panthers|hurricanes|devils|islanders|capitals|penguins|flyers|sabres|senators|minnesota wild|wild(?! card)|blues|jets|ducks|sharks|blue jackets|coyotes|mammoth)\b"),
- ("mlb", r"\b(mlb|world series|yankees|dodgers|mets|red sox|cubs|braves|astros|padres|phillies|orioles|rays|blue jays|guardians|tigers|twins|royals|mariners|rangers|angels|athletics|brewers|reds|pirates|cardinals|giants|rockies|diamondbacks|marlins|nationals|white sox|cy young|mvp)\b"),
+ ("mlb", r"\b(mlb|world series|yankees|dodgers|mets|red sox|cubs|braves|astros|padres|phillies|orioles|rays|blue jays|guardians|tigers|twins|royals|mariners|rangers|angels|athletics|brewers|reds|pirates|cardinals|giants|rockies|diamondbacks|marlins|nationals|white sox|cy young|al mvp|nl mvp)\b"),
  ("soccer", r"\b(nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|man city|man utd|man united|liga mx|concacaf|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer)\b"),
  ("other", r"\b(f1|formula 1|formula one|nascar|indycar|motogp|golf|pga|liv golf|tennis|atp|wta|ufc|mma|boxing|olympic|olympics|nba cup|track and field|athletics|marathon|swimming|gymnastics|cycling|tour de france|rugby|cricket|volleyball|lacrosse|softball|wrestling|skiing|figure skating|curling)\b"),
 ]
@@ -222,6 +222,7 @@ def _classify(it):
         cnt = {k: len(set(re.findall(dict(KW)[k], t))) for k in hits}
         top = max(cnt.values())
         hits = [k for k in hits if cnt[k] == top]
+    if hits == ["other"]: return "other"  # a named other sport (volleyball, curling) beats a league feed's tag
     if hits:
         # general or mismatched tag -> trust keywords; specific tag wins ties
         # unless the title names the sport's team twice over (city + nickname, two teams, league word)
@@ -430,7 +431,8 @@ def main():
         c["score"] = score(c, now, cfg.get("half_life_hours", 14))
         r = rep(c); c["rep"] = r
         sp = [i["sport"] for i in c["items"]]
-        c["sport"] = max(set(sp), key=sp.count)
+        rs = classify(r)
+        c["sport"] = max(set(sp), key=lambda k: (sp.count(k), k == rs))  # ties go to the shown headline's sport
         named = [x for x in sp if x not in ("other", "media")]
         if c["sport"] == "other" and named and len(named) * 4 >= len(sp):
             c["sport"] = max(set(named), key=named.count)  # general feeds say "other"; a real sport from a quarter of the group wins
