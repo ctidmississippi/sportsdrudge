@@ -39,6 +39,8 @@ MEDIA_OK = re.compile(r"\b(espn|fox sports|fox|nbc|cbs|abc|tnt|amazon|dazn|peaco
 BIZ_OK = re.compile(r"\b(deals?|rights|sales?|sells?|sold|buys?|bought|acquir\w*|acquisition|valuations?|revenues?|profits?|profitable|sponsor\w*|stadiums?|arenas?|ticket\w*|lawsuits?|sues?|sued|antitrust|collective bargaining|cba|lockout|strike|union|labou?r|salary cap|luxury tax|revenue sharing|nil|house settlement|broadcast\w*|ratings|viewership|streaming|network|ipo|invest\w*|private equity|owners?|ownership|franchise|expansion|relocat\w*|betting|sportsbooks?|prediction markets?|kalshi|polymarket|commissioner|realignment|merger|bankruptcy|budget|funding|tax|brands?|advertis\w*|marketing|merch\w*|licens\w*|partnership|ceo|exec|executives?|financ\w*|bonds?|pricing|fees?)\b", re.I)
 OPINION = re.compile(r"defector|deadspin", re.I)
 # Publishers' own housekeeping posts, not news: sponsor thank-yous, event sign-ups, webinars, newsletters.
+# general news that rides in on wide feeds (disasters, celebrity deaths, politics) with no sport in the headline
+HARDNEWS = re.compile(r"\b(earthquake|hurricane|tornado|wildfire|flood\w*|tsunami|shooting|gunman|kill(?:s|ed)|dies|died|dead at|death toll|election|senate|congress|lawmakers)\b", re.I)
 PROMO = re.compile(r"\b(thank(?:s| you) to our\b.*\bsponsors?|our sponsors|presented by our|register (?:now|today|here)|registration (?:is )?open|webinar|save the date|join us (?:at|for|in)|subscribe (?:now|to)|sign up for|newsletter|sponsored content|partner content|call for (?:nominations|speakers|entries))\b", re.I)
 def media_ok(c):
     return any(BIZ_OK.search(i["title"]) and not OPINION.search(i["source"]) for i in c["items"][:5])
@@ -142,7 +144,7 @@ KW = [
  ("nba", r"\b(nba|wnba|lakers|celtics|warriors|knicks|bucks|heat|spurs|nuggets|suns|clippers|thunder|rockets|mavericks|pistons|cavaliers|pacers|nets|bulls|hawks|magic|wizards|hornets|raptors|grizzlies|pelicans|kings|blazers|timberwolves|jazz|76ers|sixers)\b"),
  ("nhl", r"\b(nhl|stanley cup|hockey|bruins|rangers|maple leafs|canadiens|oilers|flames|canucks|avalanche|golden knights|kraken|predators|stars|blackhawks|red wings|lightning|panthers|hurricanes|devils|islanders|capitals|penguins|flyers|sabres|senators|minnesota wild|wild(?! card)|blues|jets|ducks|sharks|blue jackets|coyotes|mammoth)\b"),
  ("mlb", r"\b(mlb|world series|yankees|dodgers|mets|red sox|cubs|braves|astros|padres|phillies|orioles|rays|blue jays|guardians|tigers|twins|royals|mariners|rangers|angels|athletics|brewers|reds|pirates|cardinals|giants|rockies|diamondbacks|marlins|nationals|white sox|cy young|mvp)\b"),
- ("soccer", r"\b(nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer)\b"),
+ ("soccer", r"\b(nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|man city|man utd|man united|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer)\b"),
  ("other", r"\b(f1|formula 1|formula one|nascar|indycar|motogp|golf|pga|liv golf|tennis|atp|wta|ufc|mma|boxing|olympic|olympics|nba cup|track and field|athletics|marathon|swimming|gymnastics|cycling|tour de france|rugby|cricket|volleyball|lacrosse|softball|wrestling|skiing|figure skating|curling)\b"),
 ]
 NICHE = [
@@ -206,6 +208,7 @@ def classify(it):
         if base not in ("general", hits[0]) and len(hits) == 1 and (lambda ms: len(set(ms)) >= 2 or any(" " in m for m in ms))(re.findall(dict(KW)[hits[0]], t)): return hits[0]
         if base not in ("general", hits[0]): return base
         return hits[0]
+    if re.search(r"\bfootball coach\b", t) and re.search(r"\b(state|university|college)\b", t): return "cfb"
     return base if base != "general" else "other"
 
 # ---------- clustering ----------
@@ -392,6 +395,7 @@ def main():
     print(f"filtered {before - len(items)} promo/betting items", file=sys.stderr)
     for it in items:
         it["sport"] = classify(it)
+    items = [i for i in items if not (i["sport"] == "other" and HARDNEWS.search(i["title"]) and not SPORTWORD.search(i["title"]))]
     clusters = cluster(items, cfg.get("cluster_threshold", 0.55))
     for c in clusters:
         c["score"] = score(c, now, cfg.get("half_life_hours", 14))
