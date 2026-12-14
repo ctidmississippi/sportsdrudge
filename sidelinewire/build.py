@@ -139,7 +139,7 @@ def is_wc(c):
 # ---------- classification ----------
 KW = [
  ("nfl", r"\b(nfl|quarterback|touchdown|super bowl|week \d+ (?:picks|preview)|chiefs|eagles|cowboys|packers|patriots|49ers|ravens|bengals|steelers|seahawks|commanders|giants|jets|bills|dolphins|texans|colts|titans|jaguars|broncos|raiders|chargers|rams|cardinals|saints|panthers|falcons|buccaneers|bears|lions|vikings|browns)\b"),
- ("cfb", r"\b(college football|rose bowl|sugar bowl|orange bowl|cotton bowl|fiesta bowl|peach bowl|holiday bowl|citrus bowl|coaching carousel|cfp|heisman|ncaa football|sec|big ten|big 12|acc|bowl game|ranked|no\. \d+)\b"),
+ ("cfb", r"\b(college football|fcs|fbs|rose bowl|sugar bowl|orange bowl|cotton bowl|fiesta bowl|peach bowl|holiday bowl|citrus bowl|coaching carousel|cfp|heisman|ncaa football|sec|big ten|big 12|acc|bowl game|ranked|no\. \d+)\b"),
  ("cbb", r"\b(college basketball|march madness|ncaa tournament|final four|cbb|women'?s basketball|womens basketball|wbb|ncaa women'?s)\b"),
  ("nba", r"\b(nba|wnba|lakers|celtics|warriors|knicks|bucks|heat|spurs|nuggets|suns|clippers|thunder|rockets|mavericks|pistons|cavaliers|pacers|nets|bulls|hawks|magic|wizards|hornets|raptors|grizzlies|pelicans|kings|blazers|timberwolves|jazz|76ers|sixers)\b"),
  ("nhl", r"\b(nhl|stanley cup|hockey|bruins|rangers|maple leafs|canadiens|oilers|flames|canucks|avalanche|golden knights|kraken|predators|stars|blackhawks|red wings|lightning|panthers|hurricanes|devils|islanders|capitals|penguins|flyers|sabres|senators|minnesota wild|wild(?! card)|blues|jets|ducks|sharks|blue jackets|coyotes|mammoth)\b"),
@@ -187,7 +187,21 @@ def hoops_score(t):
 def is_hoops(t):
     return bool(HOOPS.search(t) or hoops_score(t)) and not GRIDIRON.search(t)
 
+def url_sport(link):
+    # the outlet's own section in the link settles stories a league feed picked up by a shared nickname (Auburn Tigers, Nebraska volleyball)
+    p = re.sub(r"^https?://[^/]+", "", (link or "").lower()).split("?")[0]
+    if "/volleyball" in p: return "other"
+    if re.search(r"/(college-football|ncaaf|cfb)/|/college/[^/]+/football/", p): return "cfb"
+    if re.search(r"/(mens|womens)-college-basketball/|/college/[^/]+/(mens-|womens-)?basketball/", p): return "cbb"
+    return None
+
 def classify(it):
+    c = _classify(it)
+    u = url_sport(it.get("link"))
+    if u and u != c and c in ("mlb", "nba", "nhl", "nfl"): return u
+    return c
+
+def _classify(it):
     t = it["title"].lower()
     base = it["tag"]
     if base in ("media",): return "media"
@@ -400,6 +414,10 @@ def main():
     for it in items:
         it["sport"] = classify(it)
     items = [i for i in items if not (i["sport"] == "other" and HARDNEWS.search(i["title"]) and not SPORTWORD.search(i["title"]))]
+    # Google News searches for a league return stray world news and columns; keep only those that name the sport or a team
+    items = [i for i in items if not (i.get("gn") and i["tag"] in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "soccer") and not SPORTWORD.search(i["title"])
+                                      and not any(re.search(pat, i["title"].lower()) for _, pat in KW))]
+    items = [i for i in items if not re.match(r"\s*[-–—|:]", i["title"])]
     clusters = cluster(items, cfg.get("cluster_threshold", 0.55))
     for c in clusters:
         c["score"] = score(c, now, cfg.get("half_life_hours", 14))
