@@ -862,7 +862,8 @@ def main():
             "women_dropped_by_filters": dropped[:40],
             "tone_dropped": tone_dropped[:40],
             "women_page": [{"title": c["rep"]["title"][:120], "sport": c["sport"], "n": c["n"], "sources": sorted({i["source"] for i in c["items"]})[:12]} for c in sorted(clusters, key=lambda c: -c["score"]) if women_page_ok(c)][:60],
-            "top_all": [{"title": c["rep"]["title"][:110], "sport": c["sport"], "n": c["n"], "score": round(c["score"], 1), "sources": sorted({i["source"] for i in c["items"]})[:25]} for c in sorted(clusters, key=lambda c: -c["score"])[:40]],
+            "top_all": [{"title": c["rep"]["title"][:110], "sport": c["sport"], "n": c["n"], "score": round(c["score"], 1), "sources": sorted({i["source"] for i in c["items"]})[:25], "members": [[i["source"], i["sport"], i["title"][:100]] for i in c["items"][:30]]} for c in sorted(clusters, key=lambda c: -c["score"])[:120]],
+            "debug_items": [[i["title"], i["source"], i.get("link") or "", i.get("tag"), i.get("w"), i["date"].isoformat() if i.get("date") else None, bool(i.get("gn"))] for i in items],
             "by_sport_women": {k: sum(1 for c in wc if c["sport"] == k) for k in {c["sport"] for c in wc}},
         }
         (Path(args.out).parent / "audit.json").write_text(json.dumps(audit, indent=1))
