@@ -38,6 +38,8 @@ NEWSHOOK = re.compile(r"\b(records?|playoffs?|championship|finals?|historic|hist
 MEDIA_OK = re.compile(r"\b(espn|fox sports|fox|nbc|cbs|abc|tnt|amazon|dazn|peacock|paramount|broadcast\w*|rights|ratings|viewership|viewers|network|streaming|tv deal|media deal|sponsor\w*|nil|conference|ncaa|athletic director|commissioner|league|team|teams|owner|franchise|stadium|coach|coaches|players?|athletes?|sports|nfl|nba|mlb|nhl|fifa|ufc|wnba|college sports|anchor|analyst|commentator|announcer|play-by-play|valuation|revenue|tickets?|pricing|sec|big ten|alberts)\b", re.I)
 BIZ_OK = re.compile(r"\b(deals?|rights|sales?|sells?|sold|buys?|bought|acquir\w*|acquisition|valuations?|revenues?|profits?|profitable|sponsor\w*|stadiums?|arenas?|ticket\w*|lawsuits?|sues?|sued|antitrust|collective bargaining|cba|lockout|strike|union|labou?r|salary cap|luxury tax|revenue sharing|nil|house settlement|broadcast\w*|ratings|viewership|streaming|network|ipo|invest\w*|private equity|owners?|ownership|franchise|expansion|relocat\w*|betting|sportsbooks?|prediction markets?|kalshi|polymarket|commissioner|realignment|merger|bankruptcy|budget|funding|tax|brands?|advertis\w*|marketing|merch\w*|licens\w*|partnership|ceo|exec|executives?|financ\w*|bonds?|pricing|fees?)\b", re.I)
 OPINION = re.compile(r"defector|deadspin", re.I)
+# Publishers' own housekeeping posts, not news: sponsor thank-yous, event sign-ups, webinars, newsletters.
+PROMO = re.compile(r"\b(thank(?:s| you) to our\b.*\bsponsors?|our sponsors|presented by our|register (?:now|today|here)|registration (?:is )?open|webinar|save the date|join us (?:at|for|in)|subscribe (?:now|to)|sign up for|newsletter|sponsored content|partner content|call for (?:nominations|speakers|entries))\b", re.I)
 def media_ok(c):
     return any(BIZ_OK.search(i["title"]) and not OPINION.search(i["source"]) for i in c["items"][:5])
 def offtopic(title):
@@ -169,6 +171,16 @@ CTX = {"nhl": r"\b(nhl|hockey|puck|power play|goalie|stanley cup)\b", "nfl": r"\
        "mlb": r"\b(mlb|baseball|home run|innings?|pitcher|bullpen)\b", "nba": r"\b(nba|basketball|dunk|three-pointer)\b", "soccer": r"\b(soccer|premier league|mls)\b"}
 CLAIM = re.compile(r"\b(biggest|largest|greatest|first time|first ever|records?|all-time|in history|historic|unprecedented|ever)\b", re.I)
 
+# Conference names and rankings fit college basketball as well as football, so they decide nothing alone.
+CFB_WEAK = re.compile(r"\b(sec|big ten|big 12|acc|ranked|no\. \d+)\b")
+HOOPS = re.compile(r"\b(basketball|hoops|points|rebounds?|assists?|three-pointers?|3-pointers?|buzzer-beater|double-double|triple-double|free throws?|tip-off|guard|forward)\b")
+GRIDIRON = re.compile(r"\b(football|touchdowns?|quarterback|qb|yards|rushing|passing|interception|field goal|bowl|cfp|heisman|coaching carousel|kickoff)\b")
+def hoops_score(t):
+    """A final like 91-78: both sides 45+ is a basketball score."""
+    return any(int(a) >= 45 and int(b) >= 45 for a, b in re.findall(r"\b(\d{2,3})-(\d{2,3})\b", t))
+def is_hoops(t):
+    return bool(HOOPS.search(t) or hoops_score(t)) and not GRIDIRON.search(t)
+
 def classify(it):
     t = it["title"].lower()
     base = it["tag"]
@@ -176,6 +188,10 @@ def classify(it):
     if re.search(r"signing day|recruiting class|class of 20\d\d|transfer portal|national letter of intent|\bcommits? to\b", t) and not re.search(r"\b(nba|nfl|nhl|mlb)\b", t):
         return "cbb" if re.search(r"basketball|hoops", t) else "cfb"
     hits = [k for k, pat in KW if not (k == "other" and "nba cup" in t) and re.search(pat, t)]
+    if "cfb" in hits and not GRIDIRON.search(t) and not re.search(dict(KW)["cfb"], CFB_WEAK.sub(" ", t)):
+        # only conference or ranking words: college hoops if the feed says so or the headline reads like basketball
+        if base == "cbb" or is_hoops(t): hits = ["cbb" if k == "cfb" else k for k in hits]
+        elif base not in ("cfb", "general"): hits = [k for k in hits if k != "cfb"] or hits
     if len(hits) > 1:
         # team nicknames shared by leagues (Jets, Giants, Rangers...): the feed's own tag, then sport context words
         if base in hits: return base
@@ -370,7 +386,7 @@ def main():
 
     before = len(items)
     raw_items = list(items)
-    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LIVEPOST.search(i["title"]) and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not PROMO.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LIVEPOST.search(i["title"]) and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
     items = [i for i in base if not offtopic(i["title"])]
     beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]
     print(f"filtered {before - len(items)} promo/betting items", file=sys.stderr)
@@ -381,6 +397,8 @@ def main():
         c["score"] = score(c, now, cfg.get("half_life_hours", 14))
         r = rep(c); c["rep"] = r
         c["sport"] = max(set(i["sport"] for i in c["items"]), key=[i["sport"] for i in c["items"]].count)
+        if c["sport"] == "cfb" and any(i["sport"] == "cbb" for i in c["items"]) and not any(GRIDIRON.search(i["title"].lower()) for i in c["items"]):
+            c["sport"] = "cbb"  # a basketball feed in the group and no football words anywhere
         c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
     # A landmark event (lockout, work stoppage) is reported in hundreds of differently worded
     # headlines, so it splinters into many small clusters and decays out of the lead.

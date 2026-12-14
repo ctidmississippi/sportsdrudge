@@ -17,6 +17,8 @@
     (c.competitors || []).forEach(function (x) { if (x.homeAway === "home") h = x; else a = x; });
     if (!h || !a) return null;
     var detail = t.shortDetail || "";
+    if (t.state === "pre" && (name(a) === "TBD" || name(h) === "TBD")) return null;
+    if (t.state === "pre" && !(new Date(ev.date) - Date.now() < 36 * 3600000)) return null;  // only games in the next day and a half
     if (t.state === "pre") { var d = new Date(ev.date), when = isNaN(d) ? detail : d.toLocaleString("en-US", {timeZone: "America/Chicago", weekday: "short", hour: "numeric", minute: "2-digit"}) + " CT"; return {kind: "next", text: name(a) + " at " + name(h) + " (" + when + ")"}; }
     var score = name(a) + " " + a.score + ", " + name(h) + " " + h.score;
     if (t.state === "in") return {kind: "live", text: score + " (" + detail + ")", an: name(a), as: a.score, hn: name(h), hs: h.score, detail: detail};
