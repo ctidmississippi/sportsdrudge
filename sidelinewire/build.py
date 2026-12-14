@@ -193,12 +193,14 @@ def url_sport(link):
     if "/volleyball" in p: return "other"
     if re.search(r"/(college-football|ncaaf|cfb)/|/college/[^/]+/football/", p): return "cfb"
     if re.search(r"/(mens|womens)-college-basketball/|/college/[^/]+/(mens-|womens-)?basketball/", p): return "cbb"
+    m = re.match(r"/(nfl|nba|mlb|nhl)/", p)
+    if m: return m.group(1)
     return None
 
 def classify(it):
     c = _classify(it)
     u = url_sport(it.get("link"))
-    if u and u != c and c in ("mlb", "nba", "nhl", "nfl"): return u
+    if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "other"): return u
     return c
 
 def _classify(it):
@@ -419,15 +421,22 @@ def main():
         t = i["title"].lower()
         return bool(re.search(dict(KW).get(i["tag"], r"(?!)"), t) or (i["tag"] in CTX and re.search(CTX[i["tag"]], t)))
     items = [i for i in items if not (i.get("gn") and i["tag"] in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "soccer") and not SPORTWORD.search(i["title"]) and not own_sport(i))]
+    # site searches like "site:paper.com sports" also return the paper's general news; keep only headlines that name a sport
+    items = [i for i in items if not (i.get("gn") and i["tag"] in ("general", "other") and i["sport"] == "other" and not SPORTWORD.search(i["title"]))]
     items = [i for i in items if not re.match(r"\s*([-–—|:]|title:)", i["title"], re.I) and not re.search(r"\ball articles\b", i["title"], re.I)]
     clusters = cluster(items, cfg.get("cluster_threshold", 0.55))
     for c in clusters:
         c["score"] = score(c, now, cfg.get("half_life_hours", 14))
         r = rep(c); c["rep"] = r
-        c["sport"] = max(set(i["sport"] for i in c["items"]), key=[i["sport"] for i in c["items"]].count)
+        sp = [i["sport"] for i in c["items"]]
+        c["sport"] = max(set(sp), key=sp.count)
+        named = [x for x in sp if x not in ("other", "media")]
+        if c["sport"] == "other" and named and len(named) * 4 >= len(sp):
+            c["sport"] = max(set(named), key=named.count)  # general feeds say "other"; a real sport from a quarter of the group wins
         if c["sport"] == "cfb" and any(i["sport"] == "cbb" for i in c["items"]) and not any(GRIDIRON.search(i["title"].lower()) for i in c["items"]):
             c["sport"] = "cbb"  # a basketball feed in the group and no football words anywhere
         c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
+    clusters = [c for c in clusters if not (c["sport"] == "other" and HARDNEWS.search(c["rep"]["title"]) and not SPORTWORD.search(c["rep"]["title"]))]
     # A landmark event (lockout, work stoppage) is reported in hundreds of differently worded
     # headlines, so it splinters into many small clusters and decays out of the lead.
     # Detect such terms by how many independent outlets use them and lift those clusters.
