@@ -204,7 +204,7 @@ def names_sport(i, k):
 def classify(it):
     c = _classify(it)
     u = url_sport(it.get("link"))
-    if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "other"): return u
+    if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "other"): return u
     return c
 
 def _classify(it):
