@@ -687,7 +687,8 @@ def main():
         def _based(html):
             return html.replace("<head>", '<head><base href="../">', 1)
 
-        local = now.astimezone(_tz(_td(hours=cfg.get("utc_offset", -6))))
+        from zoneinfo import ZoneInfo as _Z
+        local = now.astimezone(_Z("America/Chicago"))
         today = local.strftime("%Y-%m-%d")
         ed_dir = out.parent / "edition"; ed_dir.mkdir(exist_ok=True)
         try: eds = json.loads(_get("edition/editions.json"))

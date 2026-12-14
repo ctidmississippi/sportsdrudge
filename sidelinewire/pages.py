@@ -1,6 +1,8 @@
 """Page templates for Pregame Notes (index + per-sport pages). Standard library only."""
 import html, json, re
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
+CT_ZONE = ZoneInfo("America/Chicago")
 
 E = html.escape
 OFFSET = -6
@@ -46,7 +48,7 @@ CLOCK_JS = """(function(){
 })();""" % json.dumps([z for _, z in CLOCKS_L + CLOCKS_R])
 
 TIME_JS = """(function(){
-  function rel(s,ts){var m=Math.floor(s/60);if(m<2)return"just now";if(m<60)return m+"m ago";var h=Math.floor(m/60);if(h<24)return h+"h ago";return new Date(ts*1000).toLocaleDateString([],{month:"short",day:"numeric"});}
+  function rel(s,ts){var m=Math.floor(s/60);if(m<2)return"just now";if(m<60)return m+"m ago";var h=Math.floor(m/60);if(h<24)return h+"h ago";return new Date(ts*1000).toLocaleDateString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric"});}
   function run(){var now=Date.now()/1000;document.querySelectorAll("time[data-t]").forEach(function(t){var ts=+t.getAttribute("data-t");var s=now-ts;if(s<0)s=0;t.textContent=rel(s,ts);var it=t.closest(".item");if(it)it.classList.toggle("old",s>43200);});}
   run();setInterval(run,60000);
 })();"""
@@ -58,7 +60,7 @@ def rel(seconds, ts=None):
     if m < 60: return f"{m}m ago"
     h = m // 60
     if h < 24 or ts is None: return f"{h}h ago"
-    return datetime.fromtimestamp(ts, timezone(timedelta(hours=OFFSET))).strftime("%b %-d")
+    return datetime.fromtimestamp(ts, CT_ZONE).strftime("%b %-d")
 
 
 def srcs(it):
@@ -143,7 +145,7 @@ def shell(cfg, body, now, stats, js, css, active="home", title=None, og_img="", 
     site = E(cfg["site_name"])
     desc = E(cfg.get("site_description", ""))
     surl = E(cfg.get("site_url", ""))
-    local = now.astimezone(timezone(timedelta(hours=cfg.get("utc_offset", -6))))
+    local = now.astimezone(CT_ZONE)
     stamp = local.strftime("%A, %B %-d, %Y · updated %-I:%M %p")
     day = local.strftime("%A, %B %-d, %Y")
     nav = "".join(f'<a{" class=on" if k == active else ""} href="{k}.html">{E(n)}</a>' for n, k in NAV)
@@ -242,7 +244,7 @@ def render_index(cfg, cols, lead, big, topleft, stats, now, lead_img="", media=N
         beyondhtml = '<div class="beyond"><span class="tag">Beyond the Game</span>' + "".join(f'<div class="bi">{link(i)}<small>{meta(i, nowts)}</small></div>' for i in beyond[:2]) + "</div>"
     colhtml = "".join(f'<div class="cc">{"".join(item(it, nowts, big=(k < 6)) for k, it in enumerate(col))}</div>' for col in cols)
     body = f"""{stillhtml}<main class="grid">
-<section><h2 class="glance">The Day<br>at a Glance</h2><div class="upd"><i></i> Updated {now.astimezone(timezone(timedelta(hours=cfg.get("utc_offset", -6)))).strftime("%-I:%M %p")} CT</div><ol class="g">{glance}</ol></section>
+<section><h2 class="glance">The Day<br>at a Glance</h2><div class="upd"><i></i> Updated {now.astimezone(CT_ZONE).strftime("%-I:%M %p")} CT</div><ol class="g">{glance}</ol></section>
 <section class="leadc">{leadhtml}</section>
 <section class="side">{sidehtml}{mediahtml}</section>
 </main>
@@ -322,8 +324,10 @@ SCORES_JS = r"""(function () {
   var BASE = "https://site.api.espn.com/apis/site/v2/sports/";
   var off = 0, pick = "all", data = [], failed = 0, stamp = "";
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
-  function ymd(d) { return d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2); }
-  function day() { var d = new Date(); d.setDate(d.getDate() + off); return d; }
+  var CT = "America/Chicago";
+  function ymd(d) { var p = {}; new Intl.DateTimeFormat("en-US", {timeZone: CT, year: "numeric", month: "2-digit", day: "2-digit"}).formatToParts(d).forEach(function (x) { p[x.type] = x.value; }); return p.year + p.month + p.day; }
+  function day() { return new Date(Date.now() + off * 86400000); }
+  function ct(d) { return d.toLocaleTimeString("en-US", {timeZone: CT, hour: "numeric", minute: "2-digit"}); }
   function game(ev) {
     var c = ev.competitions && ev.competitions[0];
     if (!c) return null;
@@ -337,7 +341,7 @@ SCORES_JS = r"""(function () {
       return {n: tm.shortDisplayName || tm.displayName || tm.abbreviation || "?", s: x.score, r: x.records && x.records[0] ? x.records[0].summary : "", w: !!x.winner};
     }
     return {st: t.state || "pre", detail: t.shortDetail || "", date: when, a: side(a), h: side(h), link: link,
-            time: isNaN(when) ? (t.shortDetail || "") : when.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})};
+            time: isNaN(when) ? (t.shortDetail || "") : ct(when) + " CT"};
   }
   function tennis(m, evn, ds) {
     var cs = m.competitors || [];
@@ -350,7 +354,7 @@ SCORES_JS = r"""(function () {
       return {n: a.shortName || a.displayName || "?", s: (x.linescores || []).map(function (l) { return l.value; }).join(" "), r: "", w: !!x.winner};
     }
     return {st: t.state || "pre", detail: t.shortDetail || "", date: d, a: side(cs[0]), h: side(cs[1]), link: "", ev: evn,
-            time: d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})};
+            time: ct(d) + " CT"};
   }
   function golf(ev) {
     var c = (ev.competitions && ev.competitions[0]) || {};
@@ -377,7 +381,7 @@ SCORES_JS = r"""(function () {
     return g.link ? '<a class="sc" href="' + esc(g.link) + '" rel="noopener">' + inner + "</a>" : '<div class="sc">' + inner + "</div>";
   }
   function draw() {
-    var d = day(), label = d.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric"});
+    var d = day(), label = d.toLocaleDateString("en-US", {timeZone: CT, weekday: "long", month: "long", day: "numeric"});
     var tabs = '<button data-l="all" class="' + (pick === "all" ? "on" : "") + '">All</button>';
     var secs = "", total = 0;
     data.forEach(function (g, i) {
@@ -426,7 +430,7 @@ SCORES_JS = r"""(function () {
       }).catch(function () { failed++; return {label: l[1], items: []}; });
     })).then(function (g) {
       if (mine !== off) return;
-      data = g; stamp = new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+      data = g; stamp = ct(new Date()) + " CT";
       if (pick !== "all" && !(data[+pick] && data[+pick].items.length)) pick = "all";
       draw();
     });

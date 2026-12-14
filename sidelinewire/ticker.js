@@ -17,7 +17,7 @@
     (c.competitors || []).forEach(function (x) { if (x.homeAway === "home") h = x; else a = x; });
     if (!h || !a) return null;
     var detail = t.shortDetail || "";
-    if (t.state === "pre") { var d = new Date(ev.date), when = isNaN(d) ? detail : d.toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"}); return {kind: "next", text: name(a) + " at " + name(h) + " (" + when + ")"}; }
+    if (t.state === "pre") { var d = new Date(ev.date), when = isNaN(d) ? detail : d.toLocaleString("en-US", {timeZone: "America/Chicago", weekday: "short", hour: "numeric", minute: "2-digit"}) + " CT"; return {kind: "next", text: name(a) + " at " + name(h) + " (" + when + ")"}; }
     var score = name(a) + " " + a.score + ", " + name(h) + " " + h.score;
     if (t.state === "in") return {kind: "live", text: score + " (" + detail + ")", an: name(a), as: a.score, hn: name(h), hs: h.score, detail: detail};
     return {kind: "final", text: score + " (" + (t.completed ? "FINAL" : detail) + ")"};
@@ -48,7 +48,7 @@
       });
     });
     if (!n) return "";
-    var asof = new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+    var asof = new Date().toLocaleTimeString("en-US", {timeZone: "America/Chicago", hour: "numeric", minute: "2-digit"}) + " CT";
     return '<div class="sbhead">Live now &middot; ' + n + (n === 1 ? " game" : " games") + ' &middot; as of ' + asof + '</div><div class="sb">' + cards.slice(0, 24).join("") + "</div>";
   }
   var fails = 0;
