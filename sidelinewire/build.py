@@ -187,6 +187,9 @@ def hoops_score(t):
 def is_hoops(t):
     return bool(HOOPS.search(t) or hoops_score(t)) and not GRIDIRON.search(t)
 
+MLB_COLLEGE_NICKS = {"tigers", "athletics", "cardinals", "rangers", "giants", "pirates"}
+COLLEGEISH = re.compile(r"\b(college|university|recruit\w*|commits?|lineman|freshman|athletic director|athletics director|gamecocks|clemson|lsu|auburn|missouri|arkansas|louisville|memphis|ncaa|sec|acc|big ten|big 12)\b")
+
 def url_sport(link):
     # the outlet's own section in the link settles stories a league feed picked up by a shared nickname (Auburn Tigers, Nebraska volleyball)
     p = re.sub(r"^https?://[^/]+", "", (link or "").lower()).split("?")[0]
@@ -208,7 +211,7 @@ def names_sport(i, k):
 def classify(it):
     c = _classify(it)
     u = url_sport(it.get("link"))
-    if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "other") and not title_names(it["title"], c): return u
+    if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "other") and (u in ("cfb", "cbb") or not title_names(it["title"], c)): return u  # a college section in the link is the outlet's own word
     return c
 
 def _classify(it):
@@ -218,6 +221,8 @@ def _classify(it):
     if re.search(r"signing day|recruiting class|class of 20\d\d|transfer portal|national letter of intent|\bcommits? to\b", t) and not re.search(r"\b(nba|nfl|nhl|mlb)\b", t):
         return "cbb" if re.search(r"basketball|hoops", t) else "cfb"
     hits = [k for k, pat in KW if not (k == "other" and "nba cup" in t) and re.search(pat, t)]
+    if "mlb" in hits and all(m in MLB_COLLEGE_NICKS for m in re.findall(dict(KW)["mlb"], t)) and COLLEGEISH.search(t) and not re.search(r"\b(mlb|pitcher|inning|outfielder|shortstop|spring training|minor league|sign(?:s|ed)?|trade[sd]?)\b", t):
+        hits = [k for k in hits if k != "mlb"]  # Clemson Tigers, Arkansas athletics, Louisville Cardinals: a college story, not baseball
     if "cfb" in hits and not GRIDIRON.search(t) and not re.search(dict(KW)["cfb"], CFB_WEAK.sub(" ", t)):
         # only conference or ranking words: college hoops if the feed says so or the headline reads like basketball
         if base == "cbb" or is_hoops(t): hits = ["cbb" if k == "cfb" else k for k in hits]
@@ -436,11 +441,12 @@ def main():
         c["score"] = score(c, now, cfg.get("half_life_hours", 14))
         r = rep(c); c["rep"] = r
         sp = [i["sport"] for i in c["items"]]
-        c["sport"] = max(set(sp), key=sp.count)
         # sports the headline itself names (keywords, context words or the outlet's section), not just the feed it came from
         conf = [i["sport"] for i in c["items"] if i["sport"] not in ("other", "media") and names_sport(i, i["sport"])]
+        secs = [url_sport(i.get("link")) for i in c["items"]]
+        c["sport"] = max(set(sp), key=lambda s: (sp.count(s), conf.count(s), secs.count(s)))  # a tie goes to the sport the headline or the outlet's section names
         if conf and (c["sport"] not in conf if c["sport"] != "other" else len(conf) * 4 >= len(sp)):
-            c["sport"] = max(set(conf), key=conf.count)
+            c["sport"] = max(set(conf), key=lambda s: (conf.count(s), secs.count(s)))
         if c["sport"] == "cfb" and any(i["sport"] == "cbb" for i in c["items"]) and not any(GRIDIRON.search(i["title"].lower()) for i in c["items"]):
             c["sport"] = "cbb"  # a basketball feed in the group and no football words anywhere
         c["n"] = len({pages.fam(i["source"]) for i in c["items"]})
