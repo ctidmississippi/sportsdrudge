@@ -221,7 +221,7 @@ def url_sport(link):
     p = re.sub(r"^https?://[^/]+", "", (link or "").lower()).split("?")[0]
     if "/volleyball" in p: return "other"
     if re.search(r"/(college-football|ncaaf|cfb)/|/college/[^/]+/football/", p): return "cfb"
-    if re.search(r"/(mens|womens)-college-basketball/|/college/[^/]+/(mens-|womens-)?basketball/", p): return "cbb"
+    if re.search(r"/(mens-|womens-)?college-basketball/|/college/[^/]+/(mens-|womens-)?basketball/", p): return "cbb"
     m = re.match(r"/(nfl|nba|mlb|nhl)/", p)
     if m: return m.group(1)
     return None
@@ -643,7 +643,7 @@ def main():
         # one stray league tag in a group of untagged headlines (a London paper filing Kane's award under Spurs) doesn't make it that league's story
         if c["sport"] != "other" and sum(i["sport"] not in ("other", "media") for i in c["items"]) * 4 < len(c["items"]) and not conf:
             c["sport"] = "other"
-        if c["sport"] == "cfb" and any(i["sport"] == "cbb" for i in c["items"]) and not any(GRIDIRON.search(i["title"].lower()) for i in c["items"]):
+        if c["sport"] == "cfb" and any(i["sport"] == "cbb" or "basketball" in (i.get("link") or "").lower() for i in c["items"]) and not any(GRIDIRON.search(i["title"].lower()) for i in c["items"]):
             c["sport"] = "cbb"  # a basketball feed in the group and no football words anywhere
         if c["sport"] not in ("other", "media") and r["sport"] != c["sport"]:
             # lead with a headline about the group's own sport, not a stray rugby list in a hockey group
