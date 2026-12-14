@@ -24,7 +24,8 @@ HOSTING = re.compile(r"\bhosts? (?:the )?(?:ncaa|conference|regional|sectional)\
 LOCALLIST = re.compile(r"(\ball-(?:parish|district|area|county|metro|region)\b|\b(?:named|names|earns?|earned|selected|picked|honou?red|tabbed)\b.{0,40}\b(?:all[- ][a-z0-9&]+|first|second|third)[- ](?:team|conference)\b|\ball[- ][a-z0-9&]+ (?:first|second|third) team\b|\b(?:first|second|third)[- ]team all[- ]|\bhonorable mention\b|\b(?:player|athlete|rookie|freshman|goalie|goaltender|defenseman|pitcher) of the (?:week|month)\b|\bweekly (?:honors|awards)\b|\b(?:prep|high school|hs)\s+(?:girls|boys)\b|\b(?:girls|boys)['’]?\s+(?:wrestling|basketball|volleyball|soccer|swimming|bowling|track|cross country|lacrosse|hockey)\b|\ball[- ](?:area|conference|league|county|district|region|state|metro|city)\b|\bplayer of the year\b.*\b(?:girls|boys)\b|\b(?:ap top stories|top stories for)\b|^\s*top (?:stories|headlines)\b)", re.I)
 SCHEDREL = re.compile(r"\b(?:releases?|announces?|unveils?|reveals?|sets?|finalizes?)\b.{0,30}\b(?:\d{4}|spring|fall|winter|summer|conference|non-conference|home)\b.{0,20}\b(?:slate|schedule|schedules)\b", re.I)
 MAJORSCHED = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|premier league|world cup|masters|olympics|f1|formula|nascar|cfp|college football playoff|ncaa tournament|march madness|super bowl)\b", re.I)
-LIVEPOST = re.compile(r"[–—-]\s*live\s*$|\blive:\s|\blive (?:updates?|blog|thread|coverage|q ?& ?a|chat|reaction|commentary|text)\b|\bas it happened\b", re.I)
+LIVEPOST = re.compile(r"[–—-]\s*live\s*$|\blive:\s|\blive (?:updates?|blog|thread|coverage|q ?& ?a|chat|reaction|commentary|text)\b|\bas it happened\b|\blive results\b|\btop performers\b", re.I)
+GOSSIP = re.compile(r"\b(baby bump|red carpet|celeb(?:rity)?[- ]packed|outfit|prada|gucci|met gala|wedding dress|engagement ring|bikini)\b|/athlete-lifestyle/|/highschool|/high-school|/preps?/", re.I)
 LIVEURL = re.compile(r"/live/|/liveblog|live-blog|-live-updates|/live-(?:updates|coverage|reaction)", re.I)
 LOWSRC = re.compile(r"nfhs", re.I)
 WORLDCUP = re.compile(r"\bworld cup\b", re.I)
@@ -157,10 +158,11 @@ KW = [
  ("nhl", r"\b(nhl|stanley cup|hockey|bruins|rangers|maple leafs|canadiens|oilers|flames|canucks|avalanche|golden knights|kraken|predators|stars|blackhawks|red wings|lightning|panthers|hurricanes|devils|islanders|capitals|penguins|flyers|sabres|senators|minnesota wild|wild(?! card)|blues|jets|ducks|sharks|blue jackets|coyotes|mammoth)\b"),
  ("mlb", r"\b(mlb|world series|yankees|dodgers|mets|red sox|cubs|braves|astros|padres|phillies|orioles|rays|blue jays|guardians|tigers|twins|royals|mariners|rangers|angels|athletics|brewers|reds|pirates|cardinals|giants|rockies|diamondbacks|marlins|nationals|white sox|cy young|al mvp|nl mvp)\b"),
  ("soccer", r"\b(nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|man city|man utd|man united|liga mx|concacaf|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer|ligue 1|eredivisie|primeira liga|scottish premiership|efl|fa cup|carabao cup|europa league|conference league|crystal palace|newcastle united|aston villa|everton|brighton|brentford|fulham|west ham|bournemouth|nottingham forest|leeds united|sunderland|rennes|marseille|juventus|inter milan|ac milan|napoli|atletico madrid|dortmund|ajax|kansas city current|orlando pride|portland thorns|washington spirit|san diego wave|seattle reign|racing louisville|houston dash|bay fc)\b"),
- ("other", r"\b(f1|formula 1|formula one|nascar|indycar|motogp|golf|pga|liv golf|tennis|atp|wta|ufc|mma|boxing|olympic|olympics|nba cup|track and field|athletics(?! (?:department|dept|director|program|staff|communications))|marathon|swimming|gymnastics|cycling|tour de france|rugby|cricket|volleyball|lacrosse|softball|wrestling|skiing|figure skating|curling)\b"),
+ ("other", r"\b(f1|formula 1|formula one|nascar|indycar|motogp|golf|pga|liv golf|tennis|atp|wta|ufc|mma|boxing|olympic|olympics|nba cup|track and field|world athletics|athletics championships?|marathon|darts|swimming|gymnastics|cycling|tour de france|rugby|cricket|volleyball|lacrosse|softball|wrestling|skiing|figure skating|curling)\b"),
 ]
 NICHE = [
- ("track", r"track and field|world athletics|marathon|sprinter|diamond league|\bathletics\b(?! (?:department|dept|director|program|staff|communications))"),
+ ("darts", r"\bdarts\b|\bpdc\b"),
+ ("track", r"track and field|world athletics|athletics championships?|european athletics|marathon|sprinter|diamond league"),
  ("swim", r"swimming|swimmer|aquatics|\bdiving\b"),
  ("gym", r"gymnast"),
  ("cycling", r"cycling|tour de france|cyclist"),
@@ -170,26 +172,31 @@ NICHE = [
  ("olympics", r"olympic|\bioc\b"),
  ("volleyball", r"volleyball"),
  ("motor", r"\bf1\b|formula 1|nascar|indycar|motogp"),
- ("tennis", r"tennis|\batp\b|\bwta\b|grand slam"),
+ ("tennis", r"tennis|\batp\b|\bwta\b|grand slam|australian open|wimbledon|roland garros|french open|davis cup|billie jean king cup|united cup"),
  ("golf", r"\bgolf|\bpga\b|\blpga\b|\bthe masters\b|\bmasters (?:field|invit\w*|berth)|\b20\d\d masters\b|\bq-school\b|\bryder cup\b"),
  ("winter", r"skiing|biathlon|figure skating|speed skating|curling"),
  ("wrestle", r"\bwwe\b|\baew\b|pro wrestling|professional wrestling"),
  ("college", r"lacrosse|wrestling|softball"),
 ]
-NICHE_URL = [("mma", r"/(boxing|mma|ufc)/"), ("golf", r"/golf/"), ("tennis", r"/tennis/"), ("motor", r"/(formula-?1|f1|motorsport|nascar|indycar|motogp)/"),
+NICHE_URL = [("darts", r"/darts/"), ("mma", r"/(boxing|mma|ufc)/"), ("golf", r"/golf/"), ("tennis", r"/tennis/"), ("motor", r"/(formula-?1|f1|motorsport|nascar|indycar|motogp)/"),
              ("cycling", r"/(cycling|pro-cycling)/"), ("rugby", r"/rugby(-union|-league)?/"), ("cricket", r"/cricket/"), ("track", r"/athletics/"),
              ("swim", r"/swimming/"), ("winter", r"/(figure-skating|curling|skiing|alpine-skiing|biathlon)/"), ("olympics", r"/olympics?/"), ("volleyball", r"/volleyball/")]
+NICHE_SRC = [("tennis", r"tennis|\batp\b|\bwta\b"), ("golf", r"golf"), ("cycling", r"cycling|velo"), ("mma", r"\bmma\b|ufc|sherdog|boxing|bloody elbow"), ("motor", r"motorsport|formula|\bf1\b|nascar|indycar|crash\.net|autosport|the race"), ("darts", r"darts"), ("cricket", r"cricket|cricinfo|wisden"), ("rugby", r"rugby")]
 def niche(c):
     # the outlet's own section in the shown headline's link decides first, then the headline's words
     lk = re.sub(r"^https?://[^/]+", "", ((c.get("rep") or c["items"][0]).get("link") or "").lower()).split("?")[0]
     for k, pat in NICHE_URL:
         if re.search(pat, lk): return k
+    src = ((c.get("rep") or c["items"][0]).get("source") or "").lower()
+    for k, pat in NICHE_SRC:
+        if re.search(pat, src): return k
     head = (c.get("rep") or c["items"][0])["title"].lower()
     for k, pat in NICHE:
         if re.search(pat, head): return k
-    t = " ".join(i["title"] for i in c["items"][:4]).lower()
+    # other headlines in the group count only when most of them agree
+    its = c["items"][:6]
     for k, pat in NICHE:
-        if re.search(pat, t): return k
+        if len(its) >= 2 and sum(bool(re.search(pat, i["title"].lower())) for i in its) * 2 > len(its): return k
     return None
 
 CTX = {"nhl": r"\b(nhl|hockey|puck|power play|goalie|stanley cup)\b", "nfl": r"\b(nfl|quarterback|touchdown|gridiron|super bowl)\b",
@@ -336,8 +343,14 @@ def score(c, now, half_life_h):
     return base
 
 def rep(c):
-    # prefer a heavy-weight source with a reasonably short title
-    return sorted(c["items"], key=lambda i: (bool(i.get("gn")), -i["w"], len(i["title"])))[0]
+    # prefer a heavy-weight source with a reasonably short title, among headlines that share words with the rest of the group
+    its = c["items"]
+    if len(its) >= 4:
+        toks = [norm_tokens(i["title"]) for i in its]
+        cen = [sum(sim(toks[k], toks[j]) for j in range(len(its)) if j != k) / (len(its) - 1) for k in range(len(its))]
+        cut = sorted(cen)[len(cen) // 2]
+        its = [i for i, v in zip(its, cen) if v >= cut] or its
+    return sorted(its, key=lambda i: (bool(i.get("gn")), -i["w"], len(i["title"])))[0]
 
 # ---------- rendering ----------
 def clean_title(t, maxlen=110):
@@ -545,7 +558,7 @@ def main():
 
     before = len(items)
     raw_items = list(items)
-    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not PROMO.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LIVEPOST.search(i["title"]) and not LIVEURL.search(i.get("link") or "") and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not PROMO.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LIVEPOST.search(i["title"]) and not LIVEURL.search(i.get("link") or "") and not GOSSIP.search(i["title"] + " " + (i.get("link") or "")) and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
     base = [i for i in base if not (PROWRES.search(i["title"]) and not PROWRES_BIG.search(i["title"])) and not worldnews(i["title"])]
     items = [i for i in base if not offtopic(i["title"])]
     beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]

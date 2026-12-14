@@ -28,7 +28,7 @@ SPORT_LABEL = {"nfl": "NFL", "cfb": "College Football", "nba": "NBA", "cbb": "Co
                "mlb": "MLB", "soccer": "Soccer", "other": "Other Sports", "media": "Sports Business"}
 NICHE_LABEL = {"track": "Track & Field", "swim": "Swimming", "gym": "Gymnastics", "cycling": "Cycling", "rugby": "Rugby",
                "cricket": "Cricket", "mma": "MMA & Boxing", "olympics": "Olympics", "volleyball": "Volleyball",
-               "motor": "Motorsports", "tennis": "Tennis", "golf": "Golf", "winter": "Winter Sports", "wrestle": "Pro Wrestling", "college": "College Sports"}
+               "motor": "Motorsports", "tennis": "Tennis", "golf": "Golf", "winter": "Winter Sports", "wrestle": "Pro Wrestling", "darts": "Darts", "college": "College Sports"}
 NAV = [("NFL", "nfl"), ("College Football", "cfb"), ("NBA", "nba"), ("College Hoops", "cbb"), ("MLB", "mlb"),
        ("NHL", "nhl"), ("Soccer", "soccer"), ("Golf", "golf"), ("Tennis", "tennis"), ("Motorsports", "motor"), ("Women's", "women"), ("Today", "today"), ("Business", "business"), ("More", "more")]
 PAGE_TITLES = {k: n for n, k in NAV}
