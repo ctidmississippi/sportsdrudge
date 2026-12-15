@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 import art, pages
 import today as todaypg
 SPAM = re.compile(r"\b(promo codes?|bonus|odds|predictions?|parlays?|best bets?|betting|sportsbook|draftkings|fanduel|bet365|caesars|prizepicks|how to watch|live stream|where to watch|tv channels?|kickoff times?|start time|fantasy|start 'em|waiver|dfs|player props|power rankings|subscriber chat|mock draft|trivia|this week in|highlights|video|pregame|postgame|post-game|game day|gameday|live blog|live (?:news )?updates?|live news|how to watch|game rewind|rewind|recap|preview|take on|taking on|what to know|everything you need|key matchups|game thread|matchup|how to follow|live updates|live blog|live coverage|live thread|scores, recaps|high school|state (?:volleyball|football|basketball|soccer) (?:championship|title)|what channel|which channel|five questions with|morning news|(?:leads?|trails?|tied with) .{0,40}\bat (?:the )?half(?:time)?|prep football|how to bet|spread|moneyline|over/under|injury report|newsletter|podcast|quiz|slideshow|gallery|news & analysis|news, scores|scores, & standings|scores & standings|scores and standings|schedule, scores|standings|game summary|scoring stats|player stats|career stats|team stats|stat leaders|game log|college football scoring|latest news|sports news|mailbag|sports on tv|open thread|game recap|box score|final score|live score|expert picks|staff picks|week \d+ picks|nfl picks)\b", re.I)
-TEAMPAGE = re.compile(r"\bnews,?\s*(?:&\s*)?(?:rumors|updates|stats|scores)\b|\bnews\s*[-–—|]\s*\w+|[-–—|]\s*(?:college football|college basketball|nfl|nba|nhl|mlb|mls|soccer|football|basketball|hockey|baseball)\s*$|\bnews\s*$|\bstats\s*[-–—|]|[-–—|]\s*ncaa\w*\b|\bstats per game\b|\bstats\s*\(\d{4}\)", re.I)
+TEAMPAGE = re.compile(r"\bnews,?\s*(?:&\s*)?(?:rumors|updates|stats|scores)\b|\bnews\s*[-–—|]\s*\w+|[-–—|]\s*(?:college football|college basketball|nfl|nba|nhl|mlb|mls|soccer|football|basketball|hockey|baseball)\s*$|\bnews\s*$|\bstats\s*[-–—|]|[-–—|]\s*ncaa\w*\b|\bstats per game\b|\bstats\s*\(\d{4}\)|\bplayers? stats\s*$", re.I)
 POLITICS = re.compile(r"\b(trump|biden|harris|vance|congress|senate|senator|white house|democrat|democrats|republican|republicans|supreme court|nvidia|buffett|berkshire|jensen huang|lawmakers|tariff|tariffs|stock market|wall street|federal reserve|inflation|ukraine|russia|gaza|israel(?! adesanya)|election|immigration|ceo|ai chip|bitcoin|crypto|episodes?|showrunners?|season \d+|box office|movies?|films?|album|netflix|hbo|rings of power|tv series|tv show|streaming series|black friday|cyber monday|gift guide|stock indexes|stock index|stocks|nasdaq|s&p 500|dow jones|treasury|oil prices)\b", re.I)
 CROSSOVER = re.compile(r"\b(athletes?|players?|coach(?:es)?|league|stadium|sports|olympic\w*|ncaa|nil|college sports|referees?|teams?)\b", re.I)
 DATED = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}, \d{4}\s*$", re.I)
@@ -247,10 +247,11 @@ def classify(it):
     u = url_sport(it.get("link"))
     if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "other") and (u in ("cfb", "cbb") or not title_names(it["title"], c)): return u  # a college section in the link is the outlet's own word
     # a league feed's story filed in another section of the outlet (TSN's hockey feed carrying /ncaa/ or /motorsports/ pieces)
-    sec = re.match(r"/([a-z0-9-]+)/", re.sub(r"^https?://[^/]+", "", (it.get("link") or "").lower()))
-    sf = OTHERSEC.get(sec.group(1)) if sec else None
-    if sf and c == it.get("tag") and c in ("mlb", "nba", "nhl", "nfl", "soccer") and sf != c and not title_names(it["title"], c):
-        return _classify(dict(it, tag="general"))
+    segs = re.sub(r"^https?://[^/]+", "", (it.get("link") or "").lower()).split("?")[0].split("/")[1:4]
+    sf = next((OTHERSEC[g] for g in segs if g in OTHERSEC), None)  # /olympics/ or /story/sports/olympics/
+    if sf and c == it.get("tag") and c in ("mlb", "nba", "nhl", "nfl", "soccer", "cfb", "cbb") and sf != c and not (sf == "ncaa" and c in ("cfb", "cbb")) and not (title_names(CFB_WEAK.sub(" ", tl), c) if c in ("cfb", "cbb") else title_names(it["title"], c)):
+        g = _classify(dict(it, tag="general"))
+        return "other" if sf == "other" and g in ("cfb", "cbb") else g
     return c
 
 OTHERSEC = {"ncaa": "ncaa", "ncaaf": "ncaa", "ncaab": "ncaa", "college": "ncaa", "college-sports": "ncaa", "motorsports": "other", "auto-racing": "other",
