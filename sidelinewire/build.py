@@ -249,7 +249,7 @@ def classify(it):
     # a league feed's story filed in another section of the outlet (TSN's hockey feed carrying /ncaa/ or /motorsports/ pieces)
     segs = re.sub(r"^https?://[^/]+", "", (it.get("link") or "").lower()).split("?")[0].split("/")[1:4]
     sf = next((OTHERSEC[g] for g in segs if g in OTHERSEC), None)  # /olympics/ or /story/sports/olympics/
-    if sf and c == it.get("tag") and c in ("mlb", "nba", "nhl", "nfl", "soccer", "cfb", "cbb") and sf != c and not (sf == "ncaa" and c in ("cfb", "cbb")) and not (title_names(CFB_WEAK.sub(" ", tl), c) if c in ("cfb", "cbb") else title_names(it["title"], c)):
+    if sf and (c == it.get("tag") or it.get("tag") in ("general", "other")) and c in ("mlb", "nba", "nhl", "nfl", "soccer", "cfb", "cbb") and sf != c and not (sf == "ncaa" and c in ("cfb", "cbb")) and not (title_names(CFB_WEAK.sub(" ", tl), c) if c in ("cfb", "cbb") else title_names(it["title"], c)):
         g = _classify(dict(it, tag="general"))
         return "other" if sf == "other" and g in ("cfb", "cbb") else g
     return c
