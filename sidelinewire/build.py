@@ -239,6 +239,11 @@ def classify(it):
     tl = it["title"].lower()
     if c == "cfb" and not GRIDIRON.search(tl) and ("basketball" in tl or "basketball" in (it.get("link") or "").lower() or re.search(r"\bwomen'?s?\b|\bwomen\u2019s\b", tl)):
         return "cbb"  # December college stories that say basketball, or are about women's teams, are hoops
+    d_ = it.get("date")
+    if c == "cfb" and d_ and hasattr(d_, "month") and (d_.month in (1, 2, 3) or (d_.month == 12 and d_.day >= 10)) \
+            and re.search(r"\bno\. \d+\b", tl) and (len(re.findall(r"\bno\. \d+\b", tl)) >= 2 or re.search(r"\b(first loss|upsets?|upset win|stays? (?:perfect|unbeaten|undefeated)|remains? (?:perfect|unbeaten|undefeated))\b", tl)) \
+            and not GRIDIRON.search(tl) and not any(max(int(a), int(b)) < 45 for a, b in re.findall(r"\b(\d{1,3})-(\d{1,3})\b", tl)) and not re.search(r"\b(playoff|quarterfinal|semifinal|national championship|title game|rose|sugar|orange|cotton|fiesta|peach)\b", tl):
+        return "cbb"  # after the football regular season, a ranked team's upset or first loss with no bowl or playoff named is a basketball game
     u = url_sport(it.get("link"))
     if u and u != c and c in ("mlb", "nba", "nhl", "nfl", "cfb", "cbb", "other") and (u in ("cfb", "cbb") or not title_names(it["title"], c)): return u  # a college section in the link is the outlet's own word
     # a league feed's story filed in another section of the outlet (TSN's hockey feed carrying /ncaa/ or /motorsports/ pieces)
@@ -438,6 +443,31 @@ def gn_decode(url, timeout=10):
     host = urllib.parse.urlparse(url2).hostname or ""
     return url2 if url2.startswith("https://") and "google." not in host else None
 
+def gn_cache(cfg, now):
+    """Outlet links decoded in earlier runs (gnlinks.json), keyed by Google News article id."""
+    if os.environ.get("GN_CACHE_FILE"):
+        try: return json.load(open(os.environ["GN_CACHE_FILE"]))
+        except Exception: return {}
+    for b_ in (cfg.get("site_url", "").rstrip("/"), os.environ.get("HISTORY_FALLBACK", "").rstrip("/")):
+        if not b_: continue
+        try:
+            with urllib.request.urlopen(f"{b_}/gnlinks.json?{int(now.timestamp())}", timeout=15) as r_:
+                return json.loads(r_.read().decode("utf-8"))
+        except Exception:
+            continue
+    return {}
+
+def apply_gn_cache(items, cache):
+    """Give Google News items their outlet's own link before sorting, so the outlet's section (/basketball/) counts."""
+    n = 0
+    for it in items:
+        m = re.search(r"news\.google\.com/.*?/articles/([^?/]+)", it.get("link") or "")
+        v = cache.get(m.group(1)) if m else None
+        u = v.get("u", "") if isinstance(v, dict) else ""
+        if u.startswith("https://") and "google." not in (urllib.parse.urlparse(u).hostname or ""):
+            it["link"] = u; n += 1
+    return n
+
 def unwrap_gn_links(outdir, prev, now, max_new=220, budget_s=360):
     """Swap Google News redirect links in the written pages for the outlets' own links.
     Decoded links are cached in gnlinks.json between runs; anything not decoded keeps its Google link."""
@@ -609,6 +639,7 @@ def main():
         print("Too few items; refusing to overwrite the page.", file=sys.stderr); sys.exit(2)
 
     before = len(items)
+    print(f"google links resolved before sorting: {apply_gn_cache(items, gn_cache(cfg, now))}", file=sys.stderr)
     raw_items = list(items)
     base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not PROMO.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LIVEPOST.search(i["title"]) and not LIVEURL.search(i.get("link") or "") and not GOSSIP.search(i["title"] + " " + (i.get("link") or "")) and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
     base = [i for i in base if not (PROWRES.search(i["title"]) and not PROWRES_BIG.search(i["title"])) and not worldnews(i["title"])]
