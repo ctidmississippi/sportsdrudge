@@ -78,6 +78,7 @@ def voices(it):
 
 
 def tag_of(it):
+    if it.get("wnba"): return "WNBA"
     if it.get("sport") == "other":
         return NICHE_LABEL.get(it.get("niche"), "Other Sports")
     return SPORT_LABEL.get(it.get("sport"), "")

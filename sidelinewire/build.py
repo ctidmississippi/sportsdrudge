@@ -26,14 +26,14 @@ SCHEDREL = re.compile(r"\b(?:releases?|announces?|unveils?|reveals?|sets?|finali
 MAJORSCHED = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|premier league|world cup|masters|olympics|f1|formula|nascar|cfp|college football playoff|ncaa tournament|march madness|super bowl)\b", re.I)
 LIVEPOST = re.compile(r"[–—-]\s*live\s*$|\blive:\s|\blive (?:updates?|blog|thread|coverage|q ?& ?a|chat|reaction|commentary|text)\b|\bas it happened\b|\blive (?:results|tracker|scores?|game tracker)\b|\bgame tracker\b|\btop performers\b", re.I)
 GOSSIP = re.compile(r"\b(baby bump|red carpet|celeb(?:rity)?[- ]packed|outfit|prada|gucci|met gala|wedding dress|engagement ring|bikini)\b|/athlete-lifestyle/|/highschool|/high-school|/preps?/", re.I)
-LIVEURL = re.compile(r"/live/|/liveblog|live-blog|-live-updates|/live-(?:updates|coverage|reaction)", re.I)
+LIVEURL = re.compile(r"/live/|/liveblog|live-blog|-live-updates|/live-(?:updates|coverage|reaction)|nba\.com/game/[^/]+/(?:blueprint|preview)|/playoff-picture-simulator", re.I)
 LOWSRC = re.compile(r"nfhs", re.I)
 WORLDCUP = re.compile(r"\bworld cup\b", re.I)
 NOTWC = re.compile(r"\b(ski|skiing|alpine|biathlon|luge|bobsled|skeleton|snowboard|cricket|rugby|speed skating|cross[- ]country|ski jump|freestyle|nordic|curling|t20|odi)\b", re.I)
 NONSPORT = re.compile(r"\b(food pantr\w+|food drive|toy drive|fundrais\w+|canned food|coat drive|blood drive|obituar\w+|school board|city council|road closure|weather forecast|snowfall|power outage|house fire)\b", re.I)
 SPORTWORD = re.compile(r"\b(win|wins|won|beat|beats|defeat\w*|lose|loses|lost|game|games|match|season|champion\w*|tournament|coach\w*|player\w*|league|team|teams|final|finals|playoff\w*|medal\w*|olympic\w*|race|racing|title|fight|bout|golf\w*|tennis|swim\w*|gymnast\w*|athlet\w*|rugby|cricket|cycl\w*|rider|ski|skier|skiing|volleyball|lacrosse|wrestl\w*|wwe|aew|marathon runner|sprint\w*|score[sd]?|points|goal|goals|open|cup|grand slam|ranking|ranked|draft|trade[sd]?|sign[sd]?|injur\w*|vs\.?|v\.)\b", re.I)
 TONE = re.compile(r"\b(shit\w*|fuck\w*|bullshit|asshole\w*|dumbass|jackass|pervert\w*|scumbag\w*|sleazeball\w*|moron\w*|idiot\w*|imbecile\w*|retard\w*|piss(?:ed)? off|crippled|cripples?)\b", re.I)
-FILLER = re.compile(r"\b(scores and recaps|recaps? (?:for|of) (?:every|all)|every week \d+ game|grading (?:every|each|all|the)|grades? (?:for )?every|report cards?|rating every|ranking every|power ranking|pff grades?|grades are (?:live|in)|snap counts?|page \d+ of \d+)\b", re.I)
+FILLER = re.compile(r"\b(scores and recaps|recaps? (?:for|of) (?:every|all)|every week \d+ game|grading (?:every|each|all|the)|grades? (?:for )?every|report cards?|rating every|ranking every|power ranking|pff grades?|grades are (?:live|in)|snap counts?|page \d+ of \d+|predicting|playoff simulator|playoff picture simulator|(?:cfp|playoff|bowl) picks|nba blueprint)\b", re.I)
 STOCKCOL = re.compile(r"\b(stock (?:market )?report|stock watch|stock up,? stock down|stock risers?|risers? (?:and|&) fallers?|buy,? sell,? hold|grades?:|report card)\b", re.I)
 LEAGUEWIDE = re.compile(r"\b(nfl|nba|mlb|nhl|wnba|mls|college football|cfb|ncaa|big ten|sec|acc|big 12|top 25|league|all 32|every team|power rankings?)\b", re.I)
 NEWSHOOK = re.compile(r"\b(records?|playoffs?|championship|finals?|historic|history|injur\w*|fired|trade[sd]?|signs?|agrees?|suspend\w*|retire\w*|dies|death|scandal|arrest\w*|ruled out|clinch\w*|eliminat\w*|title|super bowl|world series|stanley cup|mvp|bench\w*|release[sd]?|comeback|upset|streak|milestone)\b", re.I)
@@ -157,7 +157,7 @@ KW = [
  ("nba", r"\b(nba|wnba|lakers|celtics|warriors|knicks|bucks|heat|spurs|nuggets|suns|clippers|thunder|rockets|mavericks|pistons|cavaliers|pacers|nets|bulls|hawks|magic|wizards|hornets|raptors|grizzlies|pelicans|kings(?! island)|blazers|timberwolves|jazz|76ers|sixers|indiana fever|las vegas aces|new york liberty|minnesota lynx|phoenix mercury|chicago sky|los angeles sparks|seattle storm|atlanta dream|dallas wings|connecticut sun|valkyries|caitlin clark|a'ja wilson)\b"),
  ("nhl", r"\b(nhl|stanley cup|hockey|bruins|rangers|maple leafs|canadiens|oilers|flames|canucks|avalanche|golden knights|kraken|predators|stars|blackhawks|red wings|lightning|panthers|hurricanes|devils|islanders|capitals|penguins|flyers|sabres|senators|minnesota wild|wild(?! card)|blues|jets|ducks|sharks|blue jackets|coyotes|mammoth)\b"),
  ("mlb", r"\b(mlb|world series|yankees|dodgers|mets|red sox|cubs|braves|astros|padres|phillies|orioles|rays|blue jays|guardians|tigers|twins|royals|mariners|rangers|angels|athletics|brewers|reds|pirates|cardinals|giants|rockies|diamondbacks|marlins|nationals|white sox|cy young|al mvp|nl mvp)\b"),
- ("soccer", r"\b(nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|man city|man utd|man united|liga mx|concacaf|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer|ligue 1|eredivisie|primeira liga|scottish premiership|efl|fa cup|carabao cup|europa league|conference league|crystal palace|newcastle united|aston villa|everton|brighton|brentford|fulham|west ham|bournemouth|nottingham forest|leeds united|sunderland|rennes|marseille|juventus|inter milan|ac milan|napoli|atletico madrid|dortmund|ajax|kansas city current|orlando pride|portland thorns|washington spirit|san diego wave|seattle reign|racing louisville|houston dash|bay fc)\b"),
+ ("soccer", r"\b(chicago stars|nwsl|women'?s soccer|women'?s college cup|women'?s world cup|lionesses|gotham fc|angel city|premier league|la liga|bundesliga|serie a|champions league|mls|world cup|fifa|uefa|manchester|man city|man utd|man united|liga mx|concacaf|arsenal|chelsea|liverpool|tottenham|real madrid|barcelona|bayern|psg|usmnt|uswnt|nations league|transfer|ligue 1|eredivisie|primeira liga|scottish premiership|efl|fa cup|carabao cup|europa league|conference league|crystal palace|newcastle united|aston villa|everton|brighton|brentford|fulham|west ham|bournemouth|nottingham forest|leeds united|sunderland|rennes|marseille|juventus|inter milan|ac milan|napoli|atletico madrid|dortmund|ajax|kansas city current|orlando pride|portland thorns|washington spirit|san diego wave|seattle reign|racing louisville|houston dash|bay fc)\b"),
  ("other", r"\b(f1|formula 1|formula one|nascar|indycar|motogp|golf|pga|liv golf|tennis|atp|wta|ufc|mma|boxing|olympic|olympics|nba cup|track and field|world athletics|athletics championships?|marathon|darts|swimming|gymnastics|cycling|tour de france|rugby|cricket|volleyball|lacrosse|softball|wrestling|skiing|figure skating|curling)\b"),
 ]
 NICHE = [
@@ -226,6 +226,21 @@ def url_sport(link):
     if m: return m.group(1)
     return None
 
+WNBA_RE = re.compile(r"\bwnba\b|indiana fever|\bfever (?:fans|coach|gm|guard|forward|star)|caitlin clark|a'ja wilson|stephanie white|sophie cunningham|las vegas aces|new york liberty|minnesota lynx|phoenix mercury|chicago sky|los angeles sparks|seattle storm|atlanta dream|dallas wings|connecticut sun|valkyries|paige bueckers|angel reese|napheesa collier|breanna stewart", re.I)
+
+def is_wnba(it):
+    return bool(WNBA_RE.search(it["title"].replace("\u2019", "'")) or "/wnba" in (it.get("link") or "").lower())
+
+def good_link(u):
+    """False for an outlet address that cannot be the story: a broken ESPN id, a widget path, a Google page."""
+    u = u or ""
+    if not u.startswith("http"): return False
+    pu = urllib.parse.urlparse(u)
+    h, pth = (pu.hostname or "").lower(), pu.path.lower()
+    if "/crossdomain/" in pth: return False
+    if h.endswith("espn.com") and "/story/" in pth and not re.search(r"/id/\d+(?:/|$)", pth): return False
+    return True
+
 def title_names(t, k):
     t = t.lower()
     return bool(re.search(dict(KW).get(k, r"(?!)"), t) or (k in CTX and re.search(CTX[k], t)))
@@ -263,6 +278,7 @@ OTHERSEC = {"ncaa": "ncaa", "ncaaf": "ncaa", "ncaab": "ncaa", "college": "ncaa",
 UNIQUE = {"nfl": {"packers", "patriots", "49ers", "ravens", "bengals", "steelers", "seahawks", "commanders", "texans", "colts", "titans", "jaguars", "broncos", "raiders", "chargers", "buccaneers", "vikings", "browns", "bills", "quarterback", "touchdown", "super bowl"},
           "nhl": {"maple leafs", "canadiens", "oilers", "canucks", "golden knights", "kraken", "blackhawks", "red wings", "islanders", "penguins", "flyers", "sabres", "blue jackets", "stanley cup", "hockey"},
           "nba": {"lakers", "celtics", "knicks", "bucks", "nuggets", "clippers", "mavericks", "pistons", "cavaliers", "pacers", "raptors", "grizzlies", "pelicans", "timberwolves", "76ers", "sixers", "wnba", "indiana fever", "caitlin clark"},
+          "soccer": {"uswnt", "usmnt", "nwsl", "chicago stars", "premier league", "champions league", "fifa", "uefa", "concacaf", "mls"},
           "mlb": {"yankees", "dodgers", "mets", "red sox", "cubs", "astros", "padres", "phillies", "orioles", "blue jays", "mariners", "brewers", "rockies", "diamondbacks", "marlins", "white sox", "world series"}}
 SRC_HINT = [("nhl", r"hockey|\bnhl\b"), ("other", r"cycling|velo|aquatics|swimming|tennis|golf|\bpga\b|\blpga\b|dp world tour|\batp\b|\bwta\b|motorsport|formula 1|\bmma\b|ufc|boxing|sherdog|darts|cricket|rugby")]
 
@@ -285,6 +301,8 @@ def _classify(it):
         elif base not in ("cfb", "general"): hits = [k for k in hits if k != "cfb"] or hits
     if len(hits) > 1:
         # team nicknames shared by leagues (Jets, Giants, Rangers...): the feed's own tag, then sport context words
+        # USWNT, NWSL, FIFA: a soccer word beats a shared nickname (Swanson's Chicago Stars are not the Dallas Stars)
+        if "soccer" in hits and set(re.findall(dict(KW)["soccer"], t)) & UNIQUE["soccer"] and not re.search(r"\b(nfl|nba|nhl|mlb|wnba)\b", t): return "soccer"
         if base in hits: return base
         # a nickname only one of the leagues uses settles it (Kings and Flyers: the Flyers are hockey, so these Kings are too)
         uq = [k for k in hits if set(re.findall(dict(KW)[k], t)) & UNIQUE.get(k, set())]
@@ -465,14 +483,14 @@ def apply_gn_cache(items, cache):
         m = re.search(r"news\.google\.com/.*?/articles/([^?/]+)", it.get("link") or "")
         v = cache.get(m.group(1)) if m else None
         u = v.get("u", "") if isinstance(v, dict) else ""
-        if u.startswith("https://") and "google." not in (urllib.parse.urlparse(u).hostname or ""):
+        if u.startswith("https://") and "google." not in (urllib.parse.urlparse(u).hostname or "") and good_link(u):
             it["link"] = u; n += 1
     return n
 
 def unwrap_gn_links(outdir, prev, now, max_new=220, budget_s=360):
     """Swap Google News redirect links in the written pages for the outlets' own links.
     Decoded links are cached in gnlinks.json between runs; anything not decoded keeps its Google link."""
-    cache = {k: v for k, v in (prev or {}).items() if isinstance(v, dict) and now.timestamp() - v.get("t", 0) < 4 * 86400}
+    cache = {k: v for k, v in (prev or {}).items() if isinstance(v, dict) and now.timestamp() - v.get("t", 0) < 4 * 86400 and good_link(v.get("u"))}
     files = [outdir / "index.html"] + sorted(p for p in outdir.glob("*.html") if p.name != "index.html")
     texts = {f: f.read_text() for f in files if f.exists()}
     order = []
@@ -485,7 +503,7 @@ def unwrap_gn_links(outdir, prev, now, max_new=220, budget_s=360):
         if gid in cache or done >= max_new or time.time() - t0 > budget_s or fails >= 15: continue
         try:
             d = gn_decode(u)
-            if d: cache[gid] = {"u": d, "t": int(now.timestamp())}
+            if d and good_link(d): cache[gid] = {"u": d, "t": int(now.timestamp())}
             else: fails += 1
         except urllib.error.HTTPError as e:
             fails += 1
@@ -725,6 +743,14 @@ def main():
 
     def mk(c, maxlen=110):
         r = c["rep"]
+        BIG4 = ("nfl", "nba", "nhl", "mlb")
+        def off(i):
+            us = url_sport(i.get("link"))
+            return not good_link(i.get("link")) or (c["sport"] in BIG4 and us in BIG4 and us != c["sport"])
+        if off(r):
+            # the Thunder-Kings recap pointed at an ESPN football page: front the story with an outlet whose link is the story
+            alt = sorted((i for i in c["items"] if i is not r and not off(i)), key=lambda i: (-sim(norm_tokens(i["title"]), norm_tokens(r["title"])), -i["w"]))
+            if alt: r = c["rep"] = alt[0]
         ds = [i["date"] for i in c["items"] if i["date"]]
         newest = int(max(ds).timestamp()) if ds else None
         imgs = [i["img"] for i in sorted(c["items"], key=lambda i: -i["w"]) if i.get("img") and i.get("sport") == c["sport"] and sim(norm_tokens(i["title"]), norm_tokens(c["rep"]["title"])) >= 0.4]
@@ -742,6 +768,7 @@ def main():
         if badge and not coherent(c, r): badge = ""
         return {"link": r["link"], "text": clean_title(r["title"], maxlen), "cluster": c["items"], "n": c["n"], "sport": c["sport"],
                 "hot": False, "newest": newest, "niche": niche(c) if c["sport"] == "other" else None,
+                "wnba": c["sport"] == "nba" and (is_wnba(r) or sum(is_wnba(i) for i in c["items"]) * 2 >= len(c["items"])),
                 "img": imgs[0] if imgs else None, "imgs": imgs[:8], "img_src": {i["img"]: i["source"] for i in c["items"] if i.get("img")}, "dek": dek, "badge": badge,
                 "flag": "single source" if (c["n"] < 2 and CLAIM.search(r["title"])) else ""}
 
@@ -790,6 +817,13 @@ def main():
         return {w for w in ws if len(w) > 2}
     for c in clusters: c["_caps"] = caps_of(c)
 
+    # manual lead pins (assets/leadpin.json): a story Nick names as the biggest leads until its date passes
+    try: leadpins = [re.compile(p_["match"], re.I) for p_ in json.loads((ROOT / "assets" / "leadpin.json").read_text()) if p_.get("until", "9999") >= now.astimezone(__import__("zoneinfo").ZoneInfo("America/Chicago")).strftime("%Y-%m-%d") and p_.get("match")]
+    except Exception: leadpins = []
+    def pinned(c):
+        hit = lambda t: any(rx.search(t) for rx in leadpins)
+        return 0 if leadpins and (hit(c["rep"]["title"]) or sum(hit(i["title"]) for i in c["items"]) * 3 >= len(c["items"])) else 1
+
     def choose(strict):
         top, topleft, used = [], [], set()
         top_clusters.clear()
@@ -798,7 +832,7 @@ def main():
         def announces(c):
             p = short_pick(c, 62) if c.get("evt") else None
             return 0 if p and ANN.search(p["title"]) else 1
-        for c in sorted(clusters, key=lambda c: (announces(c), -c["score"] * (STICKY if c.get("inc") else 1))):
+        for c in sorted(clusters, key=lambda c: (announces(c), pinned(c), -c["score"] * (STICKY if c.get("inc") else 1))):
             if c["sport"] == "media": continue
             if any(len(c["_caps"] & chosen_caps[k_]) >= 2 for k_ in range(len(chosen_caps))): continue
             trusted = c["n"] >= lead_n and max(i["w"] for i in c["items"]) >= lead_w
@@ -814,6 +848,7 @@ def main():
         return top, topleft, used
 
     top, topleft, used = choose(True)
+    if leadpins: print("lead pin:", top[0]["text"] if top else None, file=sys.stderr)
     if len(top) < nh or len(topleft) < 4:
         top, topleft, used = choose(False)
     for k_, m_ in enumerate(top[:2]):
