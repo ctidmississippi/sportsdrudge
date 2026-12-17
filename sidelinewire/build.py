@@ -30,7 +30,7 @@ LIVEURL = re.compile(r"/live/|/liveblog|live-blog|-live-updates|/live-(?:updates
 LOWSRC = re.compile(r"nfhs", re.I)
 WORLDCUP = re.compile(r"\bworld cup\b", re.I)
 NOTWC = re.compile(r"\b(ski|skiing|alpine|biathlon|luge|bobsled|skeleton|snowboard|cricket|rugby|speed skating|cross[- ]country|ski jump|freestyle|nordic|curling|t20|odi)\b", re.I)
-NONSPORT = re.compile(r"\b(food pantr\w+|food drive|toy drive|fundrais\w+|canned food|coat drive|blood drive|obituar\w+|school board|city council|road closure|weather forecast|snowfall|power outage|house fire)\b", re.I)
+NONSPORT = re.compile(r"\b(food pantr\w+|food drive|toy drive|fundrais\w+|canned food|coat drive|blood drive|obituar\w+|school board|city council|road closure|weather forecast|snowfall|power outage|house fire|tesla|cybercab|robotaxi)\b", re.I)
 SPORTWORD = re.compile(r"\b(win|wins|won|beat|beats|defeat\w*|lose|loses|lost|game|games|match|season|champion\w*|tournament|coach\w*|player\w*|league|team|teams|final|finals|playoff\w*|medal\w*|olympic\w*|race|racing|title|fight|bout|golf\w*|tennis|swim\w*|gymnast\w*|athlet\w*|rugby|cricket|cycl\w*|rider|ski|skier|skiing|volleyball|lacrosse|wrestl\w*|wwe|aew|marathon runner|sprint\w*|score[sd]?|points|goal|goals|open|cup|grand slam|ranking|ranked|draft|trade[sd]?|sign[sd]?|injur\w*|vs\.?|v\.)\b", re.I)
 TONE = re.compile(r"\b(shit\w*|fuck\w*|bullshit|asshole\w*|dumbass|jackass|pervert\w*|scumbag\w*|sleazeball\w*|moron\w*|idiot\w*|imbecile\w*|retard\w*|piss(?:ed)? off|crippled|cripples?)\b", re.I)
 FILLER = re.compile(r"\b(scores and recaps|recaps? (?:for|of) (?:every|all)|every week \d+ game|grading (?:every|each|all|the)|grades? (?:for )?every|report cards?|rating every|ranking every|power ranking|pff grades?|grades are (?:live|in)|snap counts?|page \d+ of \d+|predicting|playoff simulator|playoff picture simulator|(?:cfp|playoff|bowl) picks|nba blueprint)\b", re.I)
@@ -287,6 +287,7 @@ def _classify(it):
     base = it["tag"]
     if base in ("media",): return "media"
     if "volleyball" in t: return "other"
+    if re.search(r"gymnast|\bwcga\b", t) or "gymnastics" in (it.get("link") or "").lower(): return "other"  # "No. 22 in WCGA poll" is gymnastics, not football
     if re.search(r"\brugby\b|all blacks?\b|springboks|wallabies|six nations|\bcricket\b|\bt20\b|\bipl\b|\bpsl\b|big bash|(?:afghanistan|indian|bangladesh|lanka) premier league|pakistan super league|\bdarts\b", t) and not re.search(r"\b(nfl|nba|nhl|mlb)\b", t): return "other"
     # a golf, tennis, cycling or fight outlet's own headline is about its sport ("birdie on No. 14" is a hole, not a ranking)
     if base in ("other", "general") and re.search(SRC_HINT[1][1], (it.get("source") or "").lower()) and not re.search(r"\b(nfl|nba|nhl|mlb|ncaa|college football)\b", t): return "other"
@@ -483,14 +484,15 @@ def apply_gn_cache(items, cache):
         m = re.search(r"news\.google\.com/.*?/articles/([^?/]+)", it.get("link") or "")
         v = cache.get(m.group(1)) if m else None
         u = v.get("u", "") if isinstance(v, dict) else ""
-        if u.startswith("https://") and "google." not in (urllib.parse.urlparse(u).hostname or "") and good_link(u):
+        if u and not good_link(u): it["badlink"] = True  # Google itself sends readers to a page that is not this story
+        elif u.startswith("https://") and "google." not in (urllib.parse.urlparse(u).hostname or ""):
             it["link"] = u; n += 1
     return n
 
 def unwrap_gn_links(outdir, prev, now, max_new=220, budget_s=360):
     """Swap Google News redirect links in the written pages for the outlets' own links.
     Decoded links are cached in gnlinks.json between runs; anything not decoded keeps its Google link."""
-    cache = {k: v for k, v in (prev or {}).items() if isinstance(v, dict) and now.timestamp() - v.get("t", 0) < 4 * 86400 and good_link(v.get("u"))}
+    cache = {k: v for k, v in (prev or {}).items() if isinstance(v, dict) and now.timestamp() - v.get("t", 0) < 4 * 86400}
     files = [outdir / "index.html"] + sorted(p for p in outdir.glob("*.html") if p.name != "index.html")
     texts = {f: f.read_text() for f in files if f.exists()}
     order = []
@@ -503,7 +505,7 @@ def unwrap_gn_links(outdir, prev, now, max_new=220, budget_s=360):
         if gid in cache or done >= max_new or time.time() - t0 > budget_s or fails >= 15: continue
         try:
             d = gn_decode(u)
-            if d and good_link(d): cache[gid] = {"u": d, "t": int(now.timestamp())}
+            if d: cache[gid] = {"u": d, "t": int(now.timestamp())}
             else: fails += 1
         except urllib.error.HTTPError as e:
             fails += 1
@@ -516,7 +518,7 @@ def unwrap_gn_links(outdir, prev, now, max_new=220, budget_s=360):
     def sub(m):
         nonlocal swapped
         gid = re.search(r"/articles/([^?/]+)", m.group(1)).group(1)
-        if gid in cache:
+        if gid in cache and good_link(cache[gid]["u"]):
             swapped += 1
             return 'href="' + html.escape(cache[gid]["u"], quote=True) + '"'
         return m.group(0)
@@ -746,7 +748,7 @@ def main():
         BIG4 = ("nfl", "nba", "nhl", "mlb")
         def off(i):
             us = url_sport(i.get("link"))
-            return not good_link(i.get("link")) or (c["sport"] in BIG4 and us in BIG4 and us != c["sport"])
+            return i.get("badlink") or not good_link(i.get("link")) or (c["sport"] in BIG4 and us in BIG4 and us != c["sport"])
         if off(r):
             # the Thunder-Kings recap pointed at an ESPN football page: front the story with an outlet whose link is the story
             alt = sorted((i for i in c["items"] if i is not r and not off(i)), key=lambda i: (-sim(norm_tokens(i["title"]), norm_tokens(r["title"])), -i["w"]))
