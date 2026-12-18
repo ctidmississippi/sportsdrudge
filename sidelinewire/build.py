@@ -30,6 +30,8 @@ LIVEURL = re.compile(r"/live/|/liveblog|live-blog|-live-updates|/live-(?:updates
 LOWSRC = re.compile(r"nfhs", re.I)
 WORLDCUP = re.compile(r"\bworld cup\b", re.I)
 NOTWC = re.compile(r"\b(ski|skiing|alpine|biathlon|luge|bobsled|skeleton|snowboard|cricket|rugby|speed skating|cross[- ]country|ski jump|freestyle|nordic|curling|t20|odi)\b", re.I)
+HSPREP = re.compile(r"\b(khsaa|mhsaa|ihsaa|ihsa|ghsa|fhsaa|ahsaa|lhsaa|tssaa|ohsaa|piaa|vhsl|nchsaa|uil|cif|nfhs|high school|prep (?:football|basketball|wrestling|sports)|hs (?:football|basketball|wrestling))\b", re.I)
+HSKEEP = re.compile(r"\b(commit\w*|recruit\w*|signs? with|signing day|five-star|four-star|5-star|4-star|nfl|nba|mlb|nhl|draft|transfer portal)\b", re.I)
 NONSPORT = re.compile(r"\b(food pantr\w+|food drive|toy drive|fundrais\w+|canned food|coat drive|blood drive|obituar\w+|school board|city council|road closure|weather forecast|snowfall|power outage|house fire|tesla|cybercab|robotaxi|cyclist (?:injured|killed|struck|hit|dies)|crocodile|shark attack)\b", re.I)
 SPORTWORD = re.compile(r"\b(win|wins|won|beat|beats|defeat\w*|lose|loses|lost|game|games|match|season|champion\w*|tournament|coach\w*|player\w*|league|team|teams|final|finals|playoff\w*|medal\w*|olympic\w*|race|racing|title|fight|bout|golf\w*|tennis|swim\w*|gymnast\w*|athlet\w*|rugby|cricket|cycl\w*|rider|ski|skier|skiing|volleyball|lacrosse|wrestl\w*|wwe|aew|marathon runner|sprint\w*|score[sd]?|points|goal|goals|open|cup|grand slam|ranking|ranked|draft|trade[sd]?|sign[sd]?|injur\w*|vs\.?|v\.)\b", re.I)
 TONE = re.compile(r"\b(shit\w*|fuck\w*|bullshit|asshole\w*|dumbass|jackass|pervert\w*|scumbag\w*|sleazeball\w*|moron\w*|idiot\w*|imbecile\w*|retard\w*|piss(?:ed)? off|crippled|cripples?)\b", re.I)
@@ -182,9 +184,12 @@ NICHE_URL = [("darts", r"/darts/"), ("mma", r"/(boxing|mma|ufc)/"), ("golf", r"/
              ("cycling", r"/(cycling|pro-cycling)/"), ("rugby", r"/rugby(-union|-league)?/"), ("cricket", r"/cricket/"), ("track", r"/athletics/"),
              ("swim", r"/swimming/"), ("winter", r"/(figure-skating|curling|skiing|alpine-skiing|biathlon)/"), ("olympics", r"/olympics?/"), ("volleyball", r"/volleyball/")]
 NICHE_SRC = [("tennis", r"tennis|\batp\b|\bwta\b"), ("golf", r"golf"), ("cycling", r"cycling|velo"), ("mma", r"\bmma\b|ufc|sherdog|boxing|bloody elbow"), ("motor", r"motorsport|formula|\bf1\b|nascar|indycar|crash\.net|autosport|the race"), ("darts", r"darts"), ("cricket", r"cricket|cricinfo|wisden"), ("rugby", r"rugby")]
+VBCOLLEGE = re.compile(r"\b(ncaa|college|collegiate|final four|big ten|\bsec\b|\bacc\b|big 12|huskers|cornhuskers|nebraska|pitt|penn state|wisconsin|louisville|stanford|kentucky|creighton|minnesota|purdue|ucla|usc|byu|texas|florida|tennessee|baylor|oregon|arizona state|kansas)\b")
 def niche(c):
     # the outlet's own section in the shown headline's link decides first, then the headline's words
     lk = re.sub(r"^https?://[^/]+", "", ((c.get("rep") or c["items"][0]).get("link") or "").lower()).split("?")[0]
+    vb = [i["title"].lower() for i in c["items"][:6]]
+    if any("volleyball" in t for t in vb) and any(VBCOLLEGE.search(t) for t in vb if "volleyball" in t): return "college"
     for k, pat in NICHE_URL:
         if re.search(pat, lk): return k
     src = ((c.get("rep") or c["items"][0]).get("source") or "").lower()
@@ -662,7 +667,7 @@ def main():
     before = len(items)
     print(f"google links resolved before sorting: {apply_gn_cache(items, gn_cache(cfg, now))}", file=sys.stderr)
     raw_items = list(items)
-    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not PROMO.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LIVEPOST.search(i["title"]) and not LIVEURL.search(i.get("link") or "") and not GOSSIP.search(i["title"] + " " + (i.get("link") or "")) and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
+    base = [i for i in items if len(i["title"]) >= 15 and not SPAM.search(i["title"]) and not SPAM2.search(i["title"]) and not TEAMPAGE.search(i["title"]) and not DATED.search(i["title"]) and not NONLATIN.search(i["title"]) and not FILLER.search(i["title"]) and not TONE.search(i["title"]) and not NONSPORT.search(i["title"]) and not (HSPREP.search(i["title"] + " " + i.get("source","")) and not HSKEEP.search(i["title"])) and not PROMO.search(i["title"]) and not (i.get("gn") and i["tag"] == "other" and not SPORTWORD.search(i["title"])) and not LIVEPOST.search(i["title"]) and not LIVEURL.search(i.get("link") or "") and not GOSSIP.search(i["title"] + " " + (i.get("link") or "")) and not LOCALLIST.search(i["title"]) and not (SCHEDREL.search(i["title"]) and not MAJORSCHED.search(i["title"])) and not LOWSRC.search(i["source"]) and not (STOCKCOL.search(i["title"]) and not LEAGUEWIDE.search(i["title"]))]
     base = [i for i in base if not (PROWRES.search(i["title"]) and not PROWRES_BIG.search(i["title"])) and not worldnews(i["title"])]
     items = [i for i in base if not offtopic(i["title"])]
     beyond_src = [i for i in base if offtopic(i["title"]) and CROSSOVER.search(i["title"])]
