@@ -758,6 +758,11 @@ def main():
             # the Thunder-Kings recap pointed at an ESPN football page: front the story with an outlet whose link is the story
             alt = sorted((i for i in c["items"] if i is not r and not off(i)), key=lambda i: (-sim(norm_tokens(i["title"]), norm_tokens(r["title"])), -i["w"]))
             if alt: r = c["rep"] = alt[0]
+        if REPWEAK.search(r["title"]):
+            # a "6 takeaways" or "winners and losers" list makes a poor headline: front the story with a plain one from the same group
+            alt = sorted((i for i in c["items"] if not REPWEAK.search(i["title"]) and not off(i) and len(i["title"].split()) >= 5 and len(i["title"]) <= maxlen + 20),
+                         key=lambda i: (bool(i.get("gn")), -sim(norm_tokens(i["title"]), norm_tokens(r["title"])), -i["w"]))
+            if alt: r = c["rep"] = alt[0]
         ds = [i["date"] for i in c["items"] if i["date"]]
         newest = int(max(ds).timestamp()) if ds else None
         imgs = [i["img"] for i in sorted(c["items"], key=lambda i: -i["w"]) if i.get("img") and i.get("sport") == c["sport"] and sim(norm_tokens(i["title"]), norm_tokens(c["rep"]["title"])) >= 0.4]
