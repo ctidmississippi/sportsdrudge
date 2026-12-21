@@ -801,7 +801,7 @@ def main():
 
     def short_pick(c, maxlen):
         cand = [i for i in c["items"] if coherent(c, i) and 28 <= len(clean_title(i["title"], 400)) <= maxlen and len(i["title"].split()) >= 4 and not (maxlen <= 62 and (VIEWING.search(i["title"]) or HOSTING.search(i["title"]))) and not (maxlen <= 62 and re.search(r"\b\d{1,3}-\d{1,3}\b", i["title"])) and not (maxlen <= 62 and GAMERESULT.search(i["title"]) and not NEWSHOOK.search(i["title"]))]
-        return sorted(cand, key=lambda i: (not (c.get("evt") and re.search(r"lock(?:s|ed)? (?:out|its|the|players)|lockout (?:begins|is on|starts)", i["title"], re.I)), bool(REPWEAK.search(i["title"])), bool(i.get("gn")), -i["w"], len(i["title"])))[0] if cand else None
+        return sorted(cand, key=lambda i: (not (c.get("evt") and re.search(r"lock(?:s|ed)? (?:out|its|the|players)|lockout (?:begins|is on|starts)", i["title"], re.I)), bool(REPWEAK.search(i["title"])), bool(i.get("date") and max((j["date"] for j in c["items"] if j.get("date")), default=i["date"]) - i["date"] > timedelta(hours=12)), bool(i.get("gn")), -i["w"], len(i["title"])))[0] if cand else None
 
     nh = cfg.get("headline_lines", 2)
     lead_n, lead_w = max(cfg.get("lead_min_sources", 3), 5), cfg.get("lead_min_weight", 1.0)
