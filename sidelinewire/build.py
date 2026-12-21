@@ -419,7 +419,7 @@ def score(c, now, half_life_h):
     if len(srcs) >= 8 and any(COACHMOVE.search(i["title"]) for i in c["items"]): base *= 1.25
     return base
 
-REPWEAK = re.compile(r"\b(player of the game|photos?|best of|grades?|winners,? (?:and|&) losers|overreactions?|game balls|takeaways|observations|by the numbers|what we learned|instant reaction|tracker|rumors?)\b", re.I)
+REPWEAK = re.compile(r"^(?:\d+|two|three|four|five|six|seven|eight|nine|ten) (?:takeaways|things|thoughts|observations|winners|losers|reasons|questions|storylines|stats|keys|plays)\b|\bstuds\b|\bduds\b|\bwinners\b.{0,20}\blosers\b|\b(player of the game|photos?|best of|grades?|winners,? (?:and|&) losers|overreactions?|game balls|takeaways|observations|by the numbers|what we learned|instant reaction|tracker|rumors?)\b", re.I)
 def rep(c):
     # prefer a heavy-weight source with a reasonably short title, among headlines that share words with the rest of the group
     its = c["items"]
@@ -796,7 +796,7 @@ def main():
 
     def short_pick(c, maxlen):
         cand = [i for i in c["items"] if coherent(c, i) and 28 <= len(clean_title(i["title"], 400)) <= maxlen and len(i["title"].split()) >= 4 and not (maxlen <= 62 and (VIEWING.search(i["title"]) or HOSTING.search(i["title"]))) and not (maxlen <= 62 and re.search(r"\b\d{1,3}-\d{1,3}\b", i["title"])) and not (maxlen <= 62 and GAMERESULT.search(i["title"]) and not NEWSHOOK.search(i["title"]))]
-        return sorted(cand, key=lambda i: (not (c.get("evt") and re.search(r"lock(?:s|ed)? (?:out|its|the|players)|lockout (?:begins|is on|starts)", i["title"], re.I)), bool(i.get("gn")), -i["w"], len(i["title"])))[0] if cand else None
+        return sorted(cand, key=lambda i: (not (c.get("evt") and re.search(r"lock(?:s|ed)? (?:out|its|the|players)|lockout (?:begins|is on|starts)", i["title"], re.I)), bool(REPWEAK.search(i["title"])), bool(i.get("gn")), -i["w"], len(i["title"])))[0] if cand else None
 
     nh = cfg.get("headline_lines", 2)
     lead_n, lead_w = max(cfg.get("lead_min_sources", 3), 5), cfg.get("lead_min_weight", 1.0)
