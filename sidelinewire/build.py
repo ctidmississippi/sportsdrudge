@@ -419,7 +419,7 @@ def score(c, now, half_life_h):
     if len(srcs) >= 8 and any(COACHMOVE.search(i["title"]) for i in c["items"]): base *= 1.25
     return base
 
-REPWEAK = re.compile(r"^(?:\d+|two|three|four|five|six|seven|eight|nine|ten) (?:takeaways|things|thoughts|observations|winners|losers|reasons|questions|storylines|stats|keys|plays)\b|\bstuds\b|\bduds\b|\bwinners\b.{0,20}\blosers\b|\b(player of the game|photos?|best of|grades?|winners,? (?:and|&) losers|overreactions?|game balls|takeaways|observations|by the numbers|what we learned|instant reaction|tracker|rumors?)\b", re.I)
+REPWEAK = re.compile(r"^(?:[^:|]{0,40}[:|]\s*)?(?:\d+|two|three|four|five|six|seven|eight|nine|ten) (?:takeaways|things|thoughts|observations|winners|losers|reasons|questions|storylines|stats|keys|plays)\b|\bstuds\b|\bduds\b|\bwinners\b.{0,20}\blosers\b|\b(player of the game|photos?|best of|grades?|winners,? (?:and|&) losers|overreactions?|game balls|takeaways|observations|by the numbers|(?:what|things) we learned|instant reaction|tracker|rumors?)\b", re.I)
 def rep(c):
     # prefer a heavy-weight source with a reasonably short title, among headlines that share words with the rest of the group
     its = c["items"]
